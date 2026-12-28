@@ -31,7 +31,9 @@ type GridWatcher struct {
 	state    *State
 	persist  *Store[Persisted]
 	onChange func(GridChange)
-	now      func() int64
+	// onStartedOff: the very first observation found the grid already off
+	onStartedOff func(at int64)
+	now          func() int64
 
 	pending       int
 	pendingSince  int64
@@ -64,7 +66,11 @@ func (g *GridWatcher) update(v Values) {
 	}
 	live := g.state.Get()
 	if live.GridOn == nil {
-		g.commit(volts > (gridOnVolts+gridOffVolts)/2, now)
+		on := volts > (gridOnVolts+gridOffVolts)/2
+		g.commit(on, now)
+		if !on && g.onStartedOff != nil {
+			g.onStartedOff(now)
+		}
 		return
 	}
 	cur := *live.GridOn

@@ -1345,8 +1345,9 @@ function renderOutages() {
     const to = ongoing ? t("now") : hm(b);
     const dur = isFinite(a) ? fmtDur((b - a) / 3600) : "";
     // if monitoring was off inside this outage, its real end/start is unknown
-    const unsure = holes.some(([ha, hb]) => hb > a && ha < b);
-    return `<li><span>${from} – ${to}${unsure ? ' <span class="d">' + t("unsure") + "</span>" : ""}</span><span class="d">${unsure ? "≤ " : ""}${dur}</span></li>`;
+    const before = holes.some(([ha, hb]) => ha < a && hb > a), inside = holes.some(([ha]) => ha >= a && ha < b);
+    const unsure = before || inside, sign = before && inside ? "≈ " : before ? "≥ " : inside ? "≤ " : "";
+    return `<li><span>${from} – ${to}${unsure ? ' <span class="d">' + t("unsure") + "</span>" : ""}</span><span class="d">${sign}${dur}</span></li>`;
   }).join("") : `<li class="empty">${t("noOutages")}</li>`;
 }
 

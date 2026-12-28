@@ -340,6 +340,27 @@ func call(t *testing.T, a *App, method, target, body string, headers ...string) 
 	return w.Code, j
 }
 
+func TestFirstStartDuringOutage(t *testing.T) {
+	for _, volts := range []float64{0, 230} {
+		a := newTestApp(t)
+		a.grid.update(Values{"must_grid_voltage_volts": volts})
+		for range gridConfirmPolls {
+			a.grid.update(Values{"must_grid_voltage_volts": 230.0})
+		}
+		var got []bool
+		for _, e := range a.events.events {
+			got = append(got, e.On)
+		}
+		want := []bool{false, true} // the outage has both ends
+		if volts > 0 {
+			want = nil
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("first seen %v V: events %v, want %v", volts, got, want)
+		}
+	}
+}
+
 func TestAllowedDomain(t *testing.T) {
 	a := newTestApp(t)
 	a.hosts = []string{"must.example.com"}

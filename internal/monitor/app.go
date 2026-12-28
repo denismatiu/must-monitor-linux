@@ -89,6 +89,7 @@ func newApp(dir, backupDir string, keepDays int, open Opener) (*App, error) {
 	a.deriver = &Deriver{a.battery, newOutage(), a.state.historySnapshot}
 	a.telegram = newTelegram(a.settings, dir, a.clock.Now)
 	a.grid = newGridWatcher(a.state, a.persist, a.clock.Now, a.onGridChange)
+	a.grid.onStartedOff = func(at int64) { a.events.add(at, false) } // else the outage would have an end but no start
 	a.link = &LinkWatcher{settings: a.settings, notify: a.telegram.enqueue, now: a.clock.Now}
 	a.device = &DeviceBattery{settings: a.settings, state: a.state, notify: a.telegram.enqueue, dir: "/sys/class/power_supply"}
 	a.inverter = &Inverter{open: open, state: a.state}
