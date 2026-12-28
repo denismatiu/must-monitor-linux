@@ -1,0 +1,5 @@
+must-monitor for Linux
+Copyright 2026 denismatiu
+
+The inverter register map is based on esphome-must-inverter (MIT License),
+https://github.com/vladyspavlov/esphome-must-inverter

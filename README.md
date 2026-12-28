@@ -47,3 +47,7 @@ HBP18 (HBP1800) is tested; PV18 / PV1800, PH1800, EP1800 are expected to work. C
 - [Development](docs/development.md)
 
 This is the Linux version of the Android app `must-monitor`, with the same dashboard, API and backup format.
+
+## License
+
+[Apache License 2.0](LICENSE)
