@@ -1,0 +1,3 @@
+# ModemManager probes new serial ports with AT commands, which disturbs the Modbus link: keep it away
+# from the USB-serial chips used in inverter cables (CH340, CP210x, PL2303, FTDI).
+ACTION!="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1a86|10c4|067b|0403", ENV{ID_MM_DEVICE_IGNORE}="1"

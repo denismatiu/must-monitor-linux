@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0e14">
+<title>Must Monitor</title>
+<style>
+  :root { --bg:#0b0e14; --card:#171c28; --line:#2a3142; --fg:#eef1f8; --dim:#a8b0c2; --ok:#4ade9e; --warn:#ffb648; --bad:#ff7a9a; --pv:#ffd24d; --load:#5cabff; --bat:#c495ff; --grid:#35dcc6; --focus:#8cc4ff;
+    --glass:rgba(255,255,255,.065); --sheen:rgba(255,255,255,.09); --edge:rgba(255,255,255,.12); --edge-top:rgba(255,255,255,.3); --press:rgba(255,255,255,.15); --field:rgba(0,0,0,.25);
+    --sh:0 10px 30px rgba(0,0,0,.3); --accent-sh:0 0 0 0 transparent; --hdr:rgba(11,14,20,.55);
+    --b1:rgba(59,109,255,.34); --b2:rgba(168,85,247,.26); --b3:rgba(20,200,170,.2);
+    --on-bg:rgba(74,222,158,.14); --on-edge:rgba(74,222,158,.45); --off-bg:rgba(255,90,130,.2); --off-edge:#ff7a9a;
+    --c-text:#a8b0c2; --c-strong:#eef1f8; --c-grid:#2a3040; --c-zero:#4a5266; --c-cross:#7a849c; --c-tip:rgba(14,18,28,.96); --c-tipline:#3a4358;
+    --c-hole:rgba(11,14,20,.75); --c-hatch:rgba(168,176,194,.2); --c-shade:rgba(255,70,120,.15); --alert-fg:#ffb3c6; --alert-bg:rgba(255,90,130,.14); --notice-fg:#b5d6ff; --notice-bg:rgba(92,171,255,.14); }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--fg); min-height:100vh; }
+  /* Liquid glass. Blurring a smooth gradient changes nothing visible, so surfaces are translucent fills with a sheen and
+     a bright top edge; the only real (expensive) blur is on the sticky header, and only on capable devices.
+     body.glass = with blur, no class = without it, body.no-glass = opaque surfaces. */
+  body::before { content:""; position:fixed; top:0; right:0; bottom:0; left:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(60vmax 50vmax at 5% 0, var(--b1), transparent 70%), radial-gradient(55vmax 45vmax at 100% 28%, var(--b2), transparent 70%), radial-gradient(60vmax 50vmax at 35% 108%, var(--b3), transparent 70%); }
+  .hero, .card, .chart, .tabs, .chip, .lang {
+    background:linear-gradient(165deg, var(--sheen), transparent 55%), var(--glass); border:1px solid var(--edge); border-top-color:var(--edge-top); box-shadow:var(--accent-sh), var(--sh); }
+  .chip, .lang, .tabs { box-shadow:none; }
+  body.no-glass::before { display:none; }
+  body.no-glass .hero, body.no-glass .card, body.no-glass .chart, body.no-glass .tabs, body.no-glass .chip, body.no-glass .lang { background:var(--card); box-shadow:var(--accent-sh); }
+  main { display:block; max-width:1320px; margin:0 auto; }
+  button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible, a:focus-visible, .outages:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } button:active, .btn:active { transform:none !important; } }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px max(16px, calc((100% - 1288px) / 2)); flex-wrap:wrap; position:sticky; top:0; z-index:40; background:var(--bg); margin-bottom:12px; }
+  body.glass header { background:var(--hdr); -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%); border-bottom:1px solid var(--edge); }
+  h1 { font-size:18px; margin:0; }
+  h2 { font-size:15px; margin:0; font-weight:600; }
+  .hdr-right { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+  .chip { padding:5px 10px; border-radius:999px; font-size:13px; white-space:nowrap; }
+  .chip.ok { color:var(--ok); } .chip.bad { color:var(--bad); } .chip.warn { color:var(--warn); }
+  .hero { margin:0 16px 12px; padding:16px; border-radius:24px; display:grid; gap:14px; }
+  .hero.stale { border:2px dashed var(--warn); }
+  .hero .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .gridbox { display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:16px; border:1px solid var(--edge); background:var(--glass); }
+  .gridbox.on { background:var(--on-bg); border-color:var(--on-edge); }
+  .gridbox.off { background:var(--off-bg); border:2px solid var(--off-edge); }
+  .gicon { flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-size:22px; font-weight:800; background:var(--press); color:var(--fg); }
+  .gridbox.on .gicon { background:var(--ok); color:var(--bg); } .gridbox.off .gicon { background:var(--bad); color:var(--bg); }
+  .gtitle { font-size:22px; font-weight:700; line-height:1.2; }
+  .gridline { margin-top:3px; font-size:15px; font-variant-numeric:tabular-nums; }
+  .gridline:empty, .low:empty, .until:empty, .flow:empty, .sub:empty { display:none; }
+  .soc { font-size:clamp(56px, 17vw, 72px); line-height:1; font-weight:750; letter-spacing:-.03em; font-variant-numeric: tabular-nums; }
+  .bar { position:relative; height:12px; background:var(--press); border-radius:6px; overflow:hidden; margin-top:12px; }
+  .bar > div { height:100%; border-radius:6px; background:var(--line); transition:width .4s; }
+  .bar::after { content:""; position:absolute; left:20%; top:0; bottom:0; width:2px; background:var(--bg); opacity:.7; }
+  .low { margin-top:6px; font-size:14px; font-weight:600; color:var(--bad); }
+  .runtime { font-size:22px; font-weight:700; line-height:1.25; }
+  .runtime.big { font-size:28px; }
+  .until { margin-top:2px; font-size:15px; }
+  .flow { margin-top:6px; font-size:15px; font-weight:600; }
+  .flow.chg { color:var(--ok); } .flow.dis { color:var(--warn); }
+  .outline { margin-top:4px; font-size:14px; color:var(--fg); }
+  .outline:empty { display:none; }
+  .sub { color:var(--dim); font-size:13px; line-height:1.4; }
+  .alert { padding:10px 12px; border-radius:12px; background:var(--alert-bg); color:var(--alert-fg); font-size:13px; }
+  .alert:empty { display:none; }
+  @media (max-width:899px) { .hero { grid-template-columns:minmax(0,1fr); } .hero .row { flex-wrap:wrap; } }
+  @media (min-width:900px) {
+    .hero { grid-template-columns:minmax(260px,1fr) minmax(240px,1fr) minmax(280px,1.2fr); gap:16px 24px; align-items:center; padding:18px; }
+    .hero > .wide { grid-column:1 / -1; }
+    .gridbox { align-self:stretch; }
+  }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin:0 16px; }
+  @media (max-width:480px) { #cards .card:last-child:nth-child(odd) { grid-column:1 / -1; } }
+  .card { border-radius:16px; padding:12px 14px; }
+  .card .k { color:var(--dim); font-size:12px; }
+  .card .v { font-size:24px; font-weight:650; margin-top:4px; font-variant-numeric: tabular-nums; }
+  .card .v.na { font-size:14px; font-weight:500; color:var(--dim); padding-top:6px; }
+  .card .s { color:var(--dim); font-size:12px; margin-top:2px; }
+  details.more { margin:10px 16px 0; background:none; padding:0; }
+  details.more > summary { color:var(--dim); font-size:14px; font-weight:500; padding:10px 0; min-height:44px; }
+  details.more .grid { margin:0; }
+  .section-head { flex-wrap:wrap; display:flex; justify-content:space-between; align-items:center; margin:20px 16px 10px; gap:10px; }
+  .tabs { display:flex; border-radius:999px; padding:3px; max-width:100%; overflow-x:auto; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tabs button { background:none; border:0; color:var(--dim); flex:none; min-height:44px; padding:0 14px; transition:background .15s; border-radius:999px; font:inherit; font-size:14px; cursor:pointer; }
+  .tabs button[aria-pressed="true"] { background:var(--press); font-weight:600; color:var(--fg); }
+  @media (max-width:420px) { .tabs button { padding:0 11px; font-size:13px; } #pickBtn .ic { display:none; } }
+  .timebar { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; max-width:100%; }
+  .picker { position:relative; display:flex; border-radius:999px; }
+  .picker > button { background:none; border:0; color:var(--fg); min-height:44px; min-width:44px; padding:0 10px; font:inherit; font-size:14px; cursor:pointer; border-radius:999px; white-space:nowrap; }
+  .picker > #pickBtn { font-weight:600; }
+  @media (max-width:420px) { .picker > #pickBtn { padding:0 4px; font-size:13px; } .picker > button { padding:0 6px; } }
+  .picker > button:disabled { opacity:.35; cursor:default; }
+  .picker > button[aria-expanded="true"] { background:var(--press); }
+  @media (hover:hover) { .picker > button:hover:not(:disabled), .quick button:hover { background:var(--press); } }
+  .pop { position:absolute; right:0; top:calc(100% + 8px); z-index:45; width:520px; display:grid; grid-template-columns:1fr 190px; border-radius:18px; background:var(--card); border:1px solid var(--edge); border-top-color:var(--edge-top); box-shadow:0 18px 50px rgba(0,0,0,.45); overflow:hidden; }
+  .pop form { display:grid; gap:12px; padding:16px; align-content:start; }
+  .pop h3 { margin:0; font-size:14px; }
+  .pop label { display:grid; gap:4px; font-size:13px; color:var(--dim); }
+  .pop input { background:var(--field); border:1px solid var(--line); color:var(--fg); border-radius:10px; padding:8px 10px; font:inherit; font-size:15px; min-height:44px; width:100%; min-width:0; color-scheme:dark; }
+  body.t-light .pop input, body.t-kawaii .pop input { color-scheme:light; }
+  .pop .err { color:var(--bad); font-size:13px; } .pop .err:empty { display:none; }
+  .quick { border-left:1px solid var(--line); padding:8px; max-height:350px; overflow-y:auto; }
+  .quick button { display:block; width:100%; text-align:left; background:none; border:0; color:var(--fg); border-radius:10px; min-height:40px; padding:0 12px; font:inherit; font-size:14px; cursor:pointer; }
+  .quick button[aria-pressed="true"] { background:var(--press); font-weight:600; }
+  @media (max-width:600px) {
+    .pop { position:fixed; left:8px; right:8px; top:auto; bottom:8px; width:auto; max-height:calc(100vh - 90px); overflow-y:auto; grid-template-columns:1fr; }
+    .quick { border-left:0; border-top:1px solid var(--line); max-height:none; display:grid; grid-template-columns:1fr 1fr; }
+    .timebar { justify-content:flex-start; }
+  }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin:0 16px; }
+  .stats .v { font-size:18px; }
+  .chart { margin:10px 16px; border-radius:18px; padding:14px; }
+  .chart-head { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:12px; color:var(--dim); }
+  .legend i { display:inline-block; width:8px; height:8px; margin-right:6px; vertical-align:middle; border-radius:50%; }
+  .legend i.band { width:12px; border-radius:3px; opacity:.4; } .legend i.dash { width:14px; height:3px; border-radius:2px; } .legend [hidden] { display:none; }
+  .legend .sm { display:none; } @media (max-width:420px) { .legend .lg { display:none; } .legend .sm { display:inline; } }
+  .legend span > span { color:var(--c-text); }
+  .legend i.dash { background:repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important; }
+  .chart canvas { cursor:crosshair; }
+  canvas { width:100%; height:220px; display:block; touch-action:pan-y; }
+  canvas.short { height:160px; }
+  canvas.thin { height:120px; }
+  @media (max-height:800px) and (min-width:900px) { canvas { height:180px; } canvas.short { height:130px; } canvas.thin { height:100px; } }
+  .chart-msg { color:var(--dim); font-size:13px; }
+  .chart-msg:empty { display:none; }
+  .outages { max-height:420px; overflow-y:auto; list-style:none; margin:0; padding:0; font-size:14px; }
+  .outages li { display:flex; justify-content:space-between; gap:8px; padding:10px 0; border-top:1px solid var(--line); }
+  .outages li:first-child { border-top:0; }
+  .outages .d { color:var(--dim); font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .empty { color:var(--dim); font-size:14px; }
+  .nav { display:flex; gap:4px; margin-right:auto; }
+  .nav a { color:var(--dim); text-decoration:none; font-size:14px; font-weight:600; padding:0 14px; min-height:44px; display:flex; align-items:center; gap:6px; border-radius:999px; }
+  .nav a[aria-current] { color:var(--fg); background:var(--press); }
+  .nav b { min-width:20px; height:20px; padding:0 5px; border-radius:10px; background:var(--bad); color:var(--bg); font-size:12px; line-height:20px; text-align:center; } .nav b[hidden] { display:none; }
+  @media (max-width:600px) { .nav { order:3; width:100%; } .nav a { flex:1 1 auto; justify-content:center; padding:0 8px; } }
+  a.alert { display:block; font-weight:600; text-decoration:none; } a.alert:empty { display:none; }
+  @media (min-width:900px) { .iset { display:grid; grid-template-columns:1fr 1fr; column-gap:48px; } .iset li:nth-child(2) { border-top:0; } }
+  #pageInv { padding-top:14px; } #pageInv .chart { margin-top:0; margin-bottom:12px; }
+  #pageInv .outages { max-height:none; }
+  .fault { display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-top:1px solid var(--line); } .fault:first-child { border-top:0; }
+  .fcode { flex:none; min-width:44px; padding:6px 8px; border-radius:10px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; border:1.5px solid currentColor; }
+  .fault.error .fcode { color:var(--bad); } .fault.warning .fcode { color:var(--warn); } .fault.info .fcode { color:var(--dim); } .fault.none .fcode { color:var(--ok); }
+  .fault .n { font-size:15px; font-weight:600; } .fault .h, .iset .d { color:var(--dim); font-size:13px; margin-top:2px; }
+  .iset { list-style:none; margin:0; padding:0; }
+  .iset li { display:grid; grid-template-columns:36px 1fr auto; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--line); font-size:14px; } .iset li:first-child { border-top:0; }
+  .iset .p { color:var(--dim); font-variant-numeric:tabular-nums; }
+  .iset .val { text-align:right; font-weight:650; font-size:16px; white-space:nowrap; } .iset .val small { display:block; font-weight:400; font-size:12px; color:var(--dim); }
+  .iset .ch { color:var(--warn); }
+  .form { display:grid; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; gap:12px; padding-bottom:14px; }
+  .form h2 { font-size:16px; }
+  .sysgrid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px 24px; } @media (max-width:700px) { .sysgrid { grid-template-columns:1fr 1fr; } }
+  .sysgrid .k, .sysgrid .s { color:var(--dim); font-size:12px; } .sysgrid .v { font-size:22px; font-weight:650; margin:2px 0 6px; font-variant-numeric:tabular-nums; }
+  .meter { height:6px; border-radius:3px; background:var(--press); overflow:hidden; margin-bottom:4px; } .meter i { display:block; height:100%; border-radius:3px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  #lowBox, #floatBox, #phoneBox { padding-left:32px; } #lowBox[hidden], #floatBox[hidden], #phoneBox[hidden], .form [hidden] { display:none; }
+  #pageSet, #pageLogin { padding-top:14px; } #pageSet .notice { margin:0 16px 12px; }
+  #pageSet .chart { margin:0 16px 12px; }
+  @media (min-width:900px) { .setcols { display:grid; grid-template-columns:1fr 1fr; } .setcols > div:first-child .chart { margin-right:6px; } .setcols > div:last-child .chart { margin-left:6px; } }
+  .login { max-width:420px; margin:8vh auto !important; }
+  @media (max-width:480px) { .login { margin:20px 16px !important; } }
+  .form label { display:grid; gap:4px; font-size:12px; color:var(--dim); }
+  .form input[type=text], .form input[type=password], .form select { background:var(--field); border:1px solid var(--line); color:var(--fg); border-radius:8px; padding:10px; font:inherit; font-size:15px; width:100%; min-height:44px; }
+  .form select option { background:var(--card); color:var(--fg); }
+  .form .check { display:flex; align-items:center; gap:10px; font-size:14px; color:var(--fg); min-height:44px; }
+  .form .check input { width:22px; height:22px; flex:none; margin:0; }
+  .form .check + .check { margin-top:-8px; } #floatBox .hint { margin-top:6px; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  .btns button, .chat-pick button { background:var(--press); color:var(--fg); border:0; border-radius:12px; min-height:44px; padding:0 16px; font:inherit; font-size:14px; cursor:pointer; }
+  .btns button.primary { background:var(--load); color:#071222; font-weight:600; }
+  .btns button.danger { background:none; border:1px solid var(--bad); color:var(--alert-fg); }
+  .btns button:disabled { opacity:.55; cursor:default; }
+  .hint { font-size:12px; color:var(--dim); line-height:1.5; }
+  .msg { font-size:13px; min-height:1em; }
+  .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
+  .chat-pick { display:flex; flex-wrap:wrap; gap:6px; }
+  button, .btn { transition:background .15s, transform .15s; } button:active, .btn:active { transform:scale(.97); }
+  hr { border:0; border-top:1px solid var(--line); margin:6px 0; }
+  footer { max-width:1320px; margin:0 auto; color:var(--dim); font-size:12px; padding:8px 16px 20px; line-height:1.6; }
+  footer a { color:var(--dim); }
+  .btns a.btn, .btns label.btn { display:inline-flex; align-items:center; background:var(--press); color:var(--fg); border-radius:12px; min-height:44px; padding:0 16px; font-size:14px; text-decoration:none; cursor:pointer; }
+  .notice { padding:10px 12px; border-radius:8px; background:var(--notice-bg); color:var(--notice-fg); font-size:13px; line-height:1.5; }
+  .notice:empty { display:none; }
+  .lang { color:var(--fg); border-radius:999px; min-height:44px; min-width:44px; padding:0 14px; font:inherit; font-size:13px; cursor:pointer; }
+
+  /* ---------- themes (Settings → Appearance); palettes only change CSS variables ---------- */
+  [hidden] { display:none !important; }
+  body.t-light, body.t-kawaii { color-scheme:light; }
+  body.t-light { --bg:#eaeef6; --card:#ffffff; --line:#d3d9e6; --fg:#121620; --dim:#4a5264; --ok:#0f7044; --warn:#8f5400; --bad:#bd0840; --pv:#8a6400; --load:#1560d0; --bat:#7634cc; --grid:#0a756b; --focus:#1560d0;
+    --glass:rgba(255,255,255,.62); --sheen:rgba(255,255,255,.75); --edge:rgba(40,55,90,.14); --edge-top:#fff; --press:rgba(40,55,90,.12); --field:rgba(255,255,255,.7); --sh:0 8px 26px rgba(40,55,90,.12); --hdr:rgba(234,238,246,.6);
+    --b1:rgba(122,162,255,.5); --b2:rgba(196,150,255,.38); --b3:rgba(90,220,195,.34); --on-bg:rgba(15,112,68,.1); --on-edge:rgba(15,112,68,.4); --off-bg:rgba(189,8,64,.1); --off-edge:#bd0840;
+    --c-text:#4a5264; --c-strong:#121620; --c-grid:#d5dbe8; --c-zero:#aab2c4; --c-cross:#7a849c; --c-tip:rgba(255,255,255,.97); --c-tipline:#c8cfdd;
+    --c-hole:rgba(234,238,246,.8); --c-hatch:rgba(74,82,100,.22); --c-shade:rgba(189,8,64,.1); --alert-fg:#96042f; --alert-bg:rgba(189,8,64,.09); --notice-fg:#1a4a92; --notice-bg:rgba(21,96,208,.1); }
+  body.t-kawaii { --glass:rgba(255,255,255,.7); --sheen:rgba(255,255,255,.7); --edge:#ffd3e4; --edge-top:#fff; --press:rgba(232,71,154,.14); --field:rgba(255,255,255,.75); --sh:0 8px 26px rgba(214,51,132,.12); --hdr:rgba(255,240,246,.62);
+    --b1:rgba(255,150,200,.5); --b2:rgba(200,160,255,.36); --b3:rgba(255,205,150,.36); --on-bg:rgba(31,157,99,.1); --on-edge:rgba(31,157,99,.4); --off-bg:rgba(225,29,72,.1); --off-edge:#e11d48;
+    --bg:#fff0f6; --card:#ffffff; --line:#ffd3e4; --fg:#4a1d36; --dim:#a25a7e; --ok:#1f9d63; --warn:#c96a00; --bad:#e11d48; --pv:#8a5a00; --load:#d0307f; --bat:#9b4de0; --grid:#0f9e8e; --focus:#e8479a;
+    --c-text:#a25a7e; --c-strong:#4a1d36; --c-grid:#ffe6f0; --c-zero:#f7a8c8; --c-cross:#e8a0c0; --c-tip:rgba(255,255,255,.97); --c-tipline:#ffc4da;
+    --c-hole:rgba(255,240,246,.85); --c-hatch:rgba(162,90,126,.22); --c-shade:rgba(225,29,72,.07); --alert-fg:#b0123a; --alert-bg:rgba(225,29,72,.08); --notice-fg:#9b2c66; --notice-bg:rgba(232,71,154,.1); }
+  body.t-kawaii .card, body.t-kawaii .hero, body.t-kawaii .chart  { border-radius:22px; }
+  body.t-kawaii .btns button.primary, body.t-light .btns button.primary { color:#fff; }
+  body.t-halloween { --hdr:rgba(18,11,22,.6); --b1:rgba(255,120,0,.26); --b2:rgba(150,60,220,.3); --b3:rgba(255,80,0,.16); --accent-sh:inset 0 2px 0 rgba(255,138,0,.45);
+    --bg:#120b16; --card:#1d1323; --line:#35233d; --fg:#f6ecf8; --dim:#a68cb0; --ok:#7fd88f; --warn:#ff9a1f; --bad:#ff4545; --pv:#ffd23f; --load:#ff8a00; --bat:#c07cff; --grid:#5fd3c8; --focus:#ff8a00;
+    --c-grid:#2a1c31; --c-zero:#4a3352; --c-tip:rgba(18,11,22,.95); --c-tipline:#4a3352; --c-hole:rgba(18,11,22,.8); }
+  body.t-portal { --hdr:rgba(7,17,12,.6); --b1:rgba(90,190,60,.26); --b2:rgba(40,170,190,.2); --b3:rgba(151,206,76,.18); --accent-sh:0 0 0 1px rgba(151,206,76,.18), 0 0 18px rgba(151,206,76,.08);
+    --bg:#07110c; --card:#0f1d16; --line:#1d3628; --fg:#e3fbe8; --dim:#83a892; --ok:#97ce4c; --warn:#f0c03a; --bad:#ff4d6d; --pv:#f0e14a; --load:#3fd0ff; --bat:#e45bff; --grid:#97ce4c; --focus:#97ce4c;
+    --c-grid:#14271d; --c-zero:#2b4a39; --c-tip:rgba(7,17,12,.95); --c-tipline:#2b4a39; --c-hole:rgba(7,17,12,.8); }
+  body.t-portal h1 { color:#b8f36b; text-shadow:0 0 10px rgba(151,206,76,.6); }
+
+  #fx { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:50; }
+  .garland { display:flex; justify-content:space-around; height:18px; overflow:hidden; padding:0 6px;
+    background:linear-gradient(#2c3a2c, #2c3a2c) 0 3px / 100% 1px no-repeat; }
+  .garland i { width:7px; height:11px; margin-top:4px; border-radius:50% 50% 45% 45%; animation:blink 1.8s ease-in-out infinite alternate; }
+  .garland i:nth-child(4n+1) { background:#ff4d4d; box-shadow:0 0 8px #ff4d4d; }
+  .garland i:nth-child(4n+2) { background:#3ecf8e; box-shadow:0 0 8px #3ecf8e; animation-delay:-.45s; }
+  .garland i:nth-child(4n+3) { background:#f5c542; box-shadow:0 0 8px #f5c542; animation-delay:-.9s; }
+  .garland i:nth-child(4n+4) { background:#4ea1ff; box-shadow:0 0 8px #4ea1ff; animation-delay:-1.35s; }
+  body.t-halloween .garland i { background:#ff8a00 !important; box-shadow:0 0 8px #ff8a00 !important; }
+  body.t-halloween .garland i:nth-child(3n) { background:#a855f7 !important; box-shadow:0 0 8px #a855f7 !important; }
+  @keyframes blink { from { opacity:.25; } to { opacity:1; } }
+  h1 .deco:empty { display:none; }
+  body.t-xmas { --b1:rgba(60,120,255,.32); --b2:rgba(230,50,70,.26); --b3:rgba(30,170,100,.24); --accent-sh:inset 0 3px 0 rgba(255,255,255,.78); }
+  body.fancy .hero { position:relative; overflow:hidden; padding-bottom:40px; }
+  .flyer { position:fixed; top:70px; left:0; z-index:51; font-size:28px; white-space:nowrap; pointer-events:none; animation:fly 45s linear infinite; }
+  .flyer > span { display:inline-block; animation:bob 1.2s ease-in-out infinite alternate; }
+  .flyer > span:nth-child(2) { animation-delay:-.3s; } .flyer > span:nth-child(3) { animation-delay:-.6s; } .flyer > span:nth-child(4) { animation-delay:-.9s; }
+  .flyer .santa { margin-right:-.45em; position:relative; top:-.25em; z-index:1; }
+  body.t-halloween .flyer { animation-duration:30s; top:110px; }
+  body.t-halloween .flyer > span { animation-duration:.25s; }   /* flapping */
+  body.t-portal .flyer { animation-name:fly-lr; animation-duration:38s; }
+  @keyframes fly { 0% { transform:translateX(100vw); } 30%, 100% { transform:translateX(-110%); } }
+  @keyframes fly-lr { 0% { transform:translateX(-110%); } 30%, 100% { transform:translateX(100vw); } }
+  @keyframes bob { from { transform:translateY(-4px); } to { transform:translateY(5px); } }
+  .walkers { position:absolute; left:16px; right:16px; bottom:4px; height:30px; pointer-events:none; }
+  .walkers > span { position:absolute; bottom:0; font-size:24px; animation:walk 26s linear infinite; }
+  .walkers > span > b { display:inline-block; font-weight:normal; animation:waddle .5s ease-in-out infinite alternate; transform-origin:50% 100%; }
+  .walkers > span:nth-child(2) { font-size:18px; animation-delay:-1.4s; }
+  .walkers > span:nth-child(3) { font-size:16px; animation-delay:-2.4s; }
+  .walkers > span:nth-child(4) { animation-duration:34s; animation-delay:-17s; }
+  .walkers .corner { left:auto; right:0; animation:none; font-size:20px; }
+  @keyframes walk { 0% { left:0; transform:scaleX(-1); } 49.9% { left:calc(100% - 60px); transform:scaleX(-1); } 50% { left:calc(100% - 60px); transform:scaleX(1); } 100% { left:0; transform:scaleX(1); } }
+  @keyframes waddle { from { transform:rotate(-9deg); } to { transform:rotate(9deg); } }
+  body.t-halloween .walkers > span:nth-child(2) > b { animation:float 2.4s ease-in-out infinite alternate; }   /* the ghost floats */
+  @keyframes float { from { transform:translateY(0); opacity:.65; } to { transform:translateY(-10px); opacity:1; } }
+  .portal-ring { display:inline-block; width:34px; height:34px; border-radius:50%; vertical-align:bottom;
+    background:radial-gradient(circle, #e9ffb0 0 12%, #97ce4c 30%, #2f7d1e 55%, transparent 72%), conic-gradient(from 0deg, #b8f36b, #2f7d1e, #e9ffb0, #3c9a26, #b8f36b);
+    box-shadow:0 0 14px #97ce4c, 0 0 30px rgba(151,206,76,.5); animation:spin 2.2s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .spider { position:fixed; top:0; right:22%; z-index:51; width:1px; height:40px; background:rgba(230,230,230,.45); pointer-events:none; animation:drop 11s ease-in-out infinite; }
+  .spider > span { position:absolute; bottom:-14px; left:-11px; font-size:22px; }
+  @keyframes drop { 0%, 100% { height:24px; } 45%, 60% { height:150px; } }
+  #musicBtn.ring { animation:ring .35s ease-in-out infinite alternate; }
+  @keyframes ring { from { transform:rotate(-14deg); } to { transform:rotate(14deg); } }
+  .theme-msg { margin:0 16px 12px; text-align:center; font-size:14px; color:var(--dim); }
+  body.t-xmas .theme-msg { color:#cfe8ff; } body.t-halloween .theme-msg { color:#ffb15c; } body.t-portal .theme-msg { color:#b8f36b; } body.t-kawaii .theme-msg { color:#d63384; }
+  @media (prefers-reduced-motion: reduce) { .flyer, .spider, .garland i, .walkers > span, .walkers b, .portal-ring, #musicBtn.ring { animation:none !important; } .flyer, .spider { display:none; } }
+</style>
+</head>
+<body>
+<div class="garland" id="garland" aria-hidden="true" hidden></div>
+<canvas id="fx" aria-hidden="true" hidden></canvas>
+<div class="flyer" id="flyer" aria-hidden="true" hidden></div>
+<div class="spider" id="spider" aria-hidden="true" hidden><span>🕷️</span></div>
+<header>
+  <h1><span class="deco" id="titleDeco"></span>Must Monitor</h1>
+  <nav class="nav" data-i18n-aria="nav"><a href="#" id="navMain" data-i18n="navMain"></a><a href="#inverter" id="navInv"><span data-i18n="navInv"></span><b id="navBadge" hidden></b></a><a href="#settings" id="navSet" data-i18n="settings"></a></nav>
+  <div class="hdr-right">
+    <span id="phone" class="chip" hidden></span>
+    <span id="statusChip" class="chip"><span id="status" role="status">…</span><span id="statusAge" aria-hidden="true"></span></span>
+    <button class="lang" id="musicBtn" data-i18n-aria="music" hidden></button>
+    <button class="lang" id="langBtn" aria-label="Language / Мова">EN</button>
+  </div>
+</header>
+<main>
+<div id="pageMain">
+
+<section class="hero" id="hero">
+  <div class="gridbox" id="gridbox">
+    <div class="gicon" id="gicon" aria-hidden="true">?</div>
+    <div><div class="gtitle" id="gtitle"></div><div class="gridline" id="gridline"></div></div>
+  </div>
+  <div>
+    <div class="row">
+      <div class="soc" id="soc">–</div>
+      <div id="state" class="chip">–</div>
+    </div>
+    <div class="bar"><div id="socbar" style="width:0"></div></div>
+    <div class="low" id="low"></div>
+  </div>
+  <div>
+    <div class="runtime" id="runtime">–</div>
+    <div class="until" id="until"></div>
+    <div class="flow" id="flow"></div>
+    <div class="outline" id="outline"></div>
+  </div>
+  <div class="sub wide" id="socsrc"></div>
+  <div class="alert wide" id="staleMsg" role="status"></div>
+  <div class="alert wide" id="alert"></div>
+  <a class="alert wide" id="faultMsg" href="#inverter"></a>
+  <div class="walkers" id="walkers" aria-hidden="true" hidden></div>
+</section>
+<div class="theme-msg" id="themeMsg" hidden></div>
+
+<section class="grid" id="cards"></section>
+<details class="more">
+  <summary data-i18n="details"></summary>
+  <section class="grid" id="cards2"></section>
+</details>
+
+<div class="section-head">
+  <h2 data-i18n="history"></h2>
+  <div class="timebar">
+    <div class="tabs" id="tabs" role="group" data-i18n-aria="period">
+      <button data-h="1"></button><button data-h="6"></button><button data-h="24"></button><button data-h="168"></button><button data-h="720"></button>
+    </div>
+    <div class="picker tabs" id="picker" style="overflow:visible">
+      <button id="btnBack" data-i18n-aria="shiftBack">◀</button>
+      <button id="pickBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop"></button>
+      <button id="btnFwd" data-i18n-aria="shiftFwd">▶</button>
+      <button id="btnOut" data-i18n-aria="zoomOut">−</button>
+      <div class="pop" id="pop" role="dialog" data-i18n-aria="period" hidden>
+        <form id="absForm" novalidate>
+          <h3 data-i18n="absTitle"></h3>
+          <label><span data-i18n="absFrom"></span><input type="datetime-local" id="absFrom" required></label>
+          <label><span data-i18n="absTo"></span><input type="datetime-local" id="absTo" required></label>
+          <div class="err" id="absErr" role="alert"></div>
+          <div class="btns"><button type="submit" class="primary" data-i18n="absApply"></button></div>
+          <div class="hint" id="absHint"></div>
+        </form>
+        <div class="quick" id="quick" role="group" data-i18n-aria="quickTitle"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="stats" id="stats"></section>
+
+<section class="chart">
+  <div class="chart-head">
+    <h2 data-i18n="chPower"></h2>
+    <div class="legend">
+      <span><i style="background:var(--load)"></i><span data-i18n="load"></span></span>
+      <span><i class="band" style="background:var(--load)"></i><span data-i18n="peak"></span></span>
+      <span><i style="background:var(--pv)"></i>PV</span>
+      <span><i style="background:var(--grid)"></i><span data-i18n="fromGrid"></span></span>
+      <span><i style="background:var(--bat)"></i><span class="lg" data-i18n="batteryLegend"></span><span class="sm" data-i18n="batteryShort"></span></span>
+    </div>
+  </div>
+  <div class="chart-msg" id="histMsg"></div>
+  <canvas id="chPower" tabindex="0" data-i18n-aria="chPower"></canvas>
+</section>
+
+<section class="chart">
+  <div class="chart-head">
+    <h2 data-i18n="chSoc"></h2>
+    <div class="legend"><span><i style="background:var(--ok)"></i><span data-i18n="byEnergy"></span></span><span id="lgVolt" style="color:var(--dim)"><i class="dash"></i><span data-i18n="byVoltage"></span></span></div>
+  </div>
+  <canvas id="chSoc" class="short" tabindex="0" data-i18n-aria="chSoc"></canvas>
+</section>
+
+<section class="chart">
+  <div class="chart-head">
+    <h2 data-i18n="chGrid"></h2>
+    <div class="legend"><span><i style="background:var(--grid)"></i><span data-i18n="voltage"></span></span><span><i style="background:var(--bad);opacity:.5"></i><span data-i18n="noGrid"></span></span></div>
+  </div>
+  <canvas id="chGrid" class="thin" tabindex="0" data-i18n-aria="chGrid"></canvas>
+</section>
+
+<section class="chart">
+  <div class="chart-head"><h2 data-i18n="outages"></h2></div>
+  <ul class="outages" id="outages" tabindex="0" data-i18n-aria="outages"></ul>
+</section>
+
+
+</div>
+<div id="pageInv" hidden>
+<section class="chart">
+  <div class="chart-head"><h2 data-i18n="faultsNow"></h2></div>
+  <div id="faultList" aria-live="polite"></div>
+</section>
+<section class="chart">
+  <div class="chart-head"><h2 data-i18n="faultLog"></h2></div>
+  <ul class="outages" id="faultLog"></ul>
+</section>
+<section class="chart">
+  <div class="chart-head"><h2 data-i18n="invSet"></h2><span class="sub" id="invRead"></span></div>
+  <div class="hint sub" data-i18n="invSetHint"></div>
+  <div class="chart-msg" id="invErr"></div>
+  <ul class="iset" id="invSetList"></ul>
+</section>
+</div>
+<div id="pageSet" hidden>
+<div class="notice" id="reinstallHint"></div>
+<section class="chart">
+  <div class="chart-head"><h2 data-i18n="sysTitle"></h2><span class="sub" id="sysSub"></span></div>
+  <div class="sysgrid" id="sysGrid"></div>
+  <div class="chart-msg" id="sysErr"></div>
+</section>
+<div class="setcols">
+<div>
+<section class="chart form">
+    <h2>Telegram</h2>
+    <div class="hint" data-i18n-html="tgSteps"></div>
+    <label><span data-i18n="botToken"></span>
+      <input type="password" id="tgToken" autocomplete="off" spellcheck="false">
+    </label>
+    <label>Chat id
+      <input type="text" id="tgChat" autocomplete="off" spellcheck="false" data-i18n-ph="chatPh">
+    </label>
+    <div class="chat-pick" id="chatPick"></div>
+    <label><span data-i18n="tgLang"></span>
+      <select id="tgLang"><option value="uk">Українська</option><option value="en">English</option></select>
+    </label>
+    <label class="check"><input type="checkbox" id="tgEnabled"> <span data-i18n="tgEnabled"></span></label>
+    <label class="check"><input type="checkbox" id="invAlert"> <span data-i18n="invAlert"></span></label>
+    <label class="check"><input type="checkbox" id="faultAlert"> <span data-i18n="faultAlert"></span></label>
+    <label class="check"><input type="checkbox" id="lowAlert"> <span data-i18n="lowAlert"></span></label>
+    <div class="pair" id="lowBox">
+      <label><span data-i18n="lowPct"></span><input type="text" id="lowPct" inputmode="numeric" placeholder="30"></label>
+      <label><span data-i18n="critPct"></span><input type="text" id="critPct" inputmode="numeric" placeholder="15"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="floatAlert"> <span data-i18n="floatAlert"></span></label>
+    <div id="floatBox">
+      <label><span data-i18n="floatHours"></span><input type="text" id="floatHours" inputmode="numeric" placeholder="3"></label>
+      <div class="hint" data-i18n="floatHint"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="phoneAlert"> <span data-i18n="phoneAlert"></span></label>
+    <div id="phoneBox"><label><span data-i18n="phonePct"></span>
+      <input type="text" id="phonePct" inputmode="numeric" placeholder="10">
+    </label></div>
+    <div class="btns">
+      <button class="primary" id="btnSave" data-i18n="save"></button>
+      <button id="btnDetect" data-i18n="detect"></button>
+      <button id="btnTest" data-i18n="test"></button>
+    </div>
+    <div class="msg" id="tgMsg" aria-live="polite"></div>
+</section>
+<section class="chart form">
+    <h2 data-i18n="backup"></h2>
+    <div class="hint" id="backupHint"></div>
+    <div class="btns">
+      <a class="btn" href="/api/backup" download data-i18n="backupDl"></a>
+      <button id="btnRestore" data-i18n="backupRestore"></button><input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
+    <div class="msg" id="bakMsg" aria-live="polite"></div>
+</section>
+</div>
+<div>
+<section class="chart form">
+    <h2 data-i18n="battery"></h2>
+    <label><span data-i18n="capacity"></span>
+      <input type="text" id="batWh" inputmode="numeric" placeholder="3000">
+    </label>
+    <label><span data-i18n="fullV"></span>
+      <input type="text" id="batFullV" inputmode="decimal" placeholder="27.0">
+    </label>
+    <div class="hint" data-i18n="fullVHint"></div>
+    <label><span data-i18n="sign"></span>
+      <select id="batSign">
+        <option value="0" data-i18n="signAuto"></option>
+        <option value="1" data-i18n="signPlus"></option>
+        <option value="-1" data-i18n="signMinus"></option>
+      </select>
+    </label>
+    <div class="hint" id="batHint"></div>
+    <div class="btns">
+      <button class="primary" id="btnBatSave" data-i18n="save"></button>
+    </div>
+    <div class="msg" id="batMsg" aria-live="polite"></div>
+    <div class="hint" data-i18n="socHint"></div>
+    <div class="btns">
+      <button class="danger" id="btnSocReset" data-i18n="socReset"></button>
+    </div>
+</section>
+<form class="chart form" id="accForm" novalidate>
+    <h2 data-i18n="access"></h2>
+    <div class="hint" id="accHint"></div>
+    <input type="text" id="accUser" autocomplete="username" value="must-monitor" hidden>
+    <label id="accCurBox"><span data-i18n="accCur"></span><input type="password" id="accCur" autocomplete="current-password"></label>
+    <label><span id="accNewLbl"></span><input type="password" id="accNew" autocomplete="new-password"></label>
+    <label><span data-i18n="accNew2"></span><input type="password" id="accNew2" autocomplete="new-password"></label>
+    <label><span data-i18n="accScope"></span>
+      <select id="accScope"><option value="settings" data-i18n="scopeSettings"></option><option value="all" data-i18n="scopeAll"></option></select>
+    </label>
+    <div class="btns">
+      <button type="submit" class="primary" id="btnAcc"></button>
+      <button type="button" id="btnLogout" data-i18n="logout"></button>
+      <button type="button" class="danger" id="btnAccOff" data-i18n="accOff"></button>
+    </div>
+    <div class="msg" id="accMsg" aria-live="polite"></div>
+    <div class="hint" data-i18n="accNote"></div>
+</form>
+<section class="chart form">
+    <h2 data-i18n="appearance"></h2>
+    <label for="themeSel" data-i18n="theme"></label>
+    <select id="themeSel">
+      <option value="off" data-i18n="themeOff"></option>
+      <option value="light" data-i18n="themeLight"></option>
+      <option value="auto" data-i18n="themeAuto"></option>
+      <option value="xmas" data-i18n="themeXmas"></option>
+      <option value="halloween" data-i18n="themeHalloween"></option>
+      <option value="kawaii" data-i18n="themeKawaii"></option>
+      <option value="portal" data-i18n="themePortal"></option>
+    </select>
+    <div class="hint" data-i18n="themeHint"></div>
+    <label for="fxSel" data-i18n="fxLabel"></label>
+    <select id="fxSel">
+      <option value="auto" data-i18n="fxAuto"></option>
+      <option value="glass" data-i18n="fxGlass"></option>
+      <option value="light" data-i18n="fxLight"></option>
+      <option value="solid" data-i18n="fxSolid"></option>
+    </select>
+    <div class="hint" data-i18n="fxHint"></div>
+</section>
+</div>
+</div>
+</div>
+<div id="pageLogin" hidden>
+<form class="chart form login" id="loginForm" novalidate>
+  <h2 data-i18n="loginTitle"></h2>
+  <div class="hint" id="loginHint"></div>
+  <input type="text" autocomplete="username" value="must-monitor" hidden>
+  <label><span data-i18n="password"></span><input type="password" id="loginPw" autocomplete="current-password"></label>
+  <div class="btns"><button type="submit" class="primary" id="btnLogin" data-i18n="login"></button></div>
+  <div class="msg" id="loginMsg" aria-live="polite"></div>
+</form>
+</div>
+</main>
+<footer>
+  <span id="meta"></span><br>
+  <a href="/metrics">/metrics</a> · <a href="/api/state">/api/state</a> · <a href="/api/history">/api/history</a>
+</footer>
+
+<script>
+// ---------- i18n ----------
+const I18N = {
+  uk: {
+    details: "Деталі", history: "Історія", period: "Період", h1: "1 год", h6: "6 год", h24: "24 год", h168: "7 дн", h720: "30 дн",
+    absTitle: "Точний період", absFrom: "Від", absTo: "До", absApply: "Застосувати", quickTitle: "Швидкі періоди", absHint: "Зберігається {0}: з {1}. На графіку період можна виділити мишкою, подвійний клік віддаляє.",
+    shiftBack: "Раніше", shiftFwd: "Пізніше", zoomOut: "Віддалити", errOrder: "«Від» має бути раніше за «До»", errEmpty: "Вкажіть обидві дати", errOld: "За цей час даних уже немає",
+    lastR: "Останні {0}", today: "Сьогодні", yesterday: "Вчора", rangeM: "{0} хв",
+    rangeH: "{0} год", rangeD: "{0} дн", runtimeV: " (за напругою ≈ {0})", offPct: "{0}% часу", offPctOf: "{0}% з {1} даних",
+    chPower: "Потужність, W", chSoc: "Батарея, %", chGrid: "Мережа, V", outages: "Відключення", settings: "Налаштування",
+    load: "Навантаження", peak: "Пік", fromGrid: "З мережі", batteryShort: "Батарея ±", batteryLegend: "Батарея (+заряд / −розряд)", batteryCharge: "Батарея (+заряд)",
+    batteryCurrent: "Струм батареї", byEnergy: "По енергії", byVoltage: "За напругою", voltage: "Напруга", grid: "Мережа", noGrid: "Немає світла",
+    tgSteps: "1. Створіть бота в <b>@BotFather</b> (/newbot) і вставте токен.<br>2. Напишіть боту будь-що (або додайте його в групу) і натисніть «Знайти chat id».<br>3. Збережіть і надішліть тест.",
+    botToken: "Токен бота", chatPh: "напр. 123456789 або -100…", tgLang: "Мова повідомлень", tgEnabled: "Надсилати сповіщення",
+    lowAlert: "Коли під час відключення сідає батарея інвертора", lowPct: "Перше сповіщення, %", critPct: "Друге, терміново, %",
+    floatAlert: "Коли повна батарея довго стоїть під напругою заряду", floatHours: "Скільки годин чекати", floatHint: "Інвертор мав би перейти на нижчу напругу підтримання (програма 18). Не частіше одного сповіщення на добу.",
+    lowErr: "Пороги мають бути 1–90%, другий нижчий за перший", hoursErr: "Кількість годин має бути 1–48",
+    sysTitle: "Цей комп'ютер", sysCpu: "Процесор", sysTemp: "Температура процесора", sysMem: "Пам'ять", sysDisk: "Диск", sysOf: "{0} з {1}", sysFree: "вільно {0}", sysUp: "працює {0}", sysCores: "ядер: {0} · черга {1}", sysHot: "гаряче", sysWarm: "тепло", sysOk: "норма", sysErr: "Не вдалося прочитати: {0}", gb: "ГБ",
+    access: "Доступ", accHintOff: "Зараз пароля немає: будь-хто у вашій мережі може дивитися й змінювати налаштування.", accHintOn: "Пароль увімкнено. Щоб щось змінити тут, введіть поточний.",
+    accCur: "Поточний пароль", accNewOff: "Новий пароль (від 8 символів)", accNewOn: "Новий пароль (порожньо — не міняти)", accNew2: "Новий пароль ще раз", accScope: "Що захищати",
+    scopeSettings: "Лише налаштування, дивитися можуть усі", scopeAll: "Увесь сайт", accSet: "Увімкнути пароль", accOff: "Прибрати пароль", accOffQ: "Прибрати пароль? Налаштування знову будуть відкриті для всіх у мережі.",
+    accNote: "Забули пароль? На комп'ютері з програмою видаліть файл auth.json у теці даних і перезапустіть її. З'єднання не шифроване, тож не використовуйте пароль від інших сервісів.",
+    accMismatch: "Нові паролі не збігаються", accNeedCur: "Введіть поточний пароль", accDone: "Пароль збережено", accRemoved: "Пароль прибрано",
+    login: "Увійти", logout: "Вийти", loginTitle: "Потрібен пароль", loginAll: "Цей моніторинг захищено паролем.", loginSet: "Налаштування захищено паролем. Огляд і сторінка інвертора доступні без нього.",
+    loginBroken: "Файл пароля auth.json пошкоджено, тому вхід заблоковано. Видаліть його на комп'ютері з програмою й перезапустіть її.", password: "Пароль", locked: "потрібен вхід",
+    nav: "Сторінки", navMain: "Огляд", navInv: "Інвертор", faultAlert: "Помилки й попередження інвертора",
+    faultsNow: "Помилки зараз", faultLog: "Журнал помилок", noFaults: "Помилок немає", faultsUnknown: "Немає зв'язку з інвертором: стан помилок невідомий", noFaultLog: "Записів ще немає",
+    faultCode: "Код {0}", faultMore: " і ще {0}", ongoing: "триває", lvl_error: "Помилка", lvl_warning: "Попередження", lvl_info: "Для відома, це нормально",
+    invSet: "Налаштування інвертора", invSetHint: "Лише перегляд: програма ніколи не змінює налаштування інвертора. Номер зліва — програма в його меню (утримуйте ENTER 2 с).",
+    invRead: "прочитано {0}", invErr: "Не вдалося прочитати: {0}", invLoading: "Читаю…", factory: "заводське {0}", isFactory: "заводське", or: " або ", guess: "адресу регістра не підтверджено, звірте з екраном",
+    invAlert: "Коли інвертор не відповідає 3+ хв", phoneAlert: "Коли сідає батарея цього комп'ютера (ноутбук)", phonePct: "Поріг батареї комп'ютера, %",
+    save: "Зберегти", detect: "Знайти chat id", test: "Тест", battery: "Батарея", capacity: "Ємність, Wh", fullV: "Напруга «повного» заряду, V",
+    fullVHint: "Коли батарея ~5 хв тримає цю напругу і майже не бере струм, лічильник заряду скидається на 100%. Має бути трохи нижче напруги float у налаштуваннях інвертора.",
+    sign: "Напрям струму батареї", signAuto: "Авто", signPlus: "плюс = заряд", signMinus: "мінус = заряд",
+    socHint: "Заряд «по енергії» рахує енергію, що зайшла в батарею і вийшла з неї. Прогноз автономності лишає запас 10% і рахується від середньої потужності розряду з початку відключення (перші 10 хв — за останні 10 хв). Розряд більший за навантаження, бо інвертор теж споживає.",
+    outAvg: "З початку відключення: сер. навантаження {0} W", outUsed: "витрачено {0}", runtimeBasisOut: "за середнім розрядом з початку відключення", runtimeBasisWin: "за середнім розрядом за останні 10 хв",
+    socReset: "Скинути лічильник заряду…",
+    // cards
+    c_load: "Навантаження", c_flow: "Батарея, заряд(+)/розряд(−)", c_current: "Струм батареї", c_bv: "Напруга батареї", c_gridV: "Мережа, напруга",
+    c_gridImp: "Споживання з мережі", c_pv: "PV потужність", c_loadPct: "Завантаження", c_pvV: "PV напруга", c_pvA: "PV струм заряду",
+    c_outV: "Вихід, напруга", c_outHz: "Вихід, частота", c_invW: "Потужність інвертора", c_ac: "AC радіатор", c_dc: "DC радіатор", c_tr: "Трансформатор",
+    // states
+    PowerOn: "Старт", SelfTest: "Самотест", OffGrid: "Від батареї", GridTie: "Від мережі", Bypass: "Від мережі (байпас)", Stop: "Стоп", GridCharging: "Заряд від мережі",
+    // dynamic
+    d: "д", h: "год", min: "хв", ago: "{0} тому", secAgo: "{0} с тому",
+    days: ["нд", "пн", "вт", "ср", "чт", "пт", "сб"],
+    connecting: "підключення…", noPhone: "немає зв'язку з сервером", online: "на зв'язку", updating: "оновлення…", invSilent: "інвертор не відповідає",
+    socEnergy: "Заряд по лічильнику енергії ({0} kWh) · за напругою ~{1}%", socVoltage: "Заряд оцінено за напругою",
+    runtime: "Вистачить на ≈ {0}", ttf: "До повного ≈ {0}", onGrid: "Живлення від мережі",
+    gridOnT: "Світло є", gridOffT: "Світла немає", gridUnknown: "Стан мережі невідомий", gridDur: "{0} · з {1}", staleMsg: "Дані застарілі · останнє читання {0}",
+    until: "до ~{0}", low: "Низький заряд", loading: "Завантаження…",
+    fxLabel: "Ефекти на цьому пристрої", fxAuto: "Авто", fxGlass: "Повні: скло з розмиттям", fxLight: "Легкі: без розмиття й анімацій", fxSolid: "Без прозорості",
+    fxHint: "Зберігається лише в цьому браузері. «Авто» саме обирає легкий варіант для слабких комп'ютерів.",
+    idle: "Батарея в режимі очікування", charging: "⚡ Заряджається ", discharging: "▼ Розряджається ",
+    unmeasured: "не вимірюється", unmeasuredSub: "інвертор не повідомив навантаження", unmeasuredTip: "не вимірюється",
+    errLast: "Помилка: {0}", errStartup: "Не запустилось ({0}): {1}", clockApprox: "Годинник комп'ютера ще не синхронізовано — час приблизний.",
+    pvError: "PV-контролер не відповідає: {0}", phoneCharging: "Комп'ютер живиться від мережі", phoneNotCharging: "Комп'ютер працює від своєї батареї",
+    noUsb: "немає USB-пристрою", lastRead: " · останнє читання {0}",
+    noDataPeriod: "За цей період даних немає", collecting: "Історія збирається (точка раз на 30 с)…", noData: "немає даних",
+    now: "зараз", unsure: "(точно невідомо: був пропуск даних)", noOutages: "За обраний період відключень не було",
+    measured: "виміряно {0}", sAvgLoad: "Сер. навантаження", sPeak: "Пік навантаження", sUsed: "Спожито", sOutages: "Відключень", sOff: "Без світла",
+    histErr: "Історія недоступна ({0}), повтор…",
+    tokenSaved: "збережено (…{0}), залиште порожнім",
+    signLearned: "Авто: визначено, що заряд = {0}. Якщо показує навпаки — оберіть вручну.", plus: "плюс", minus: "мінус",
+    signDefault: "Авто: поки що вважається, що мінус = заряд (так на HBP18). Уточниться при першому відключенні світла без сонця.",
+    tgLastErr: "Остання помилка: {0}", tgLastSent: "Останнє повідомлення надіслано {0}", pctErr: "Поріг батареї комп'ютера: 1–90%", saved: "Збережено",
+    whErr: "Ємність: 100–100000 Wh (напр. 3000 для 3 kWh)", fvErr: "Напруга повного заряду: 10–70 V",
+    resetConfirm: "Скинути лічильник заряду? Нове значення візьметься з напруги батареї (точне лише в спокої).", resetDone: "Скинуто, нове значення з'явиться за кілька секунд",
+    sending: "Надсилаю…", sent: "Надіслано, перевірте Telegram", searching: "Шукаю…", notFound: "Нічого не знайдено. Напишіть боту повідомлення і спробуйте ще раз.",
+    found: "Знайдено: {0}. Натисніть «Зберегти».", pickChat: "Оберіть чат:", picked: "Обрано. Натисніть «Зберегти».",
+    appearance: "Оформлення", theme: "Тема", themeOff: "Темне скло (звичайна)", themeLight: "Світле скло", themeAuto: "За сезоном: Гелловін 24.10–1.11, Різдво 15.12–15.01", themeXmas: "Різдво й Новий рік 🎄",
+    themeHalloween: "Гелловін 🎃", themeKawaii: "Kawaii, рожева 🎀", themePortal: "Портал, sci-fi 🧪",
+    halloweenMsg: "🎃 Щасливого Гелловіну! Батарея не боїться темряви 🦇", kawaiiMsg: "🎀 Світла, тепла і котиків 💖", portalMsg: "🧪 Енергія з іншого виміру. Портал стабільний 🛸",
+    music: "Зіграти мелодію",
+    themeHint: "Святкові теми: анімація і кнопка з мелодією в шапці (🔔 Jingle Bells, 🎹 Токата Баха, 🎵 Twinkle Twinkle, 🛸 космічна). Зберігається на сервері — однаково для всіх, хто відкриває дашборд.",
+    xmasMsg: "🎄 З Різдвом і Новим роком! Хай світло буде, а батарея відпочиває ✨",
+    backup: "Резервна копія", backupDl: "Завантажити копію", backupRestore: "Відновити з файлу…",
+    backupHint: "Копія налаштувань (разом з токеном Telegram), лічильника заряду, історії й відключень автоматично зберігається щогодини в {0}. Файл містить токен бота, не публікуйте його.",
+    backupLast: "Остання автокопія: {0}.", backupNone: "Автокопія ще не створювалась (перша — за ~2 хв після запуску).", backupErr: "Помилка автокопії: {0}",
+    reinstallHint: "Перший запуск? Якщо Must Monitor уже працював на телефоні чи іншому комп'ютері, відновіть налаштування й історію з резервної копії на цій сторінці.",
+    restoring: "Відновлюю…", restored: "Відновлено: {0} записів історії, {1} подій. Налаштування застосовано.", restoreConfirm: "Відновити з файлу {0}? Налаштування буде замінено, історію — доповнено.",
+  },
+  en: {
+    details: "Details", history: "History", period: "Period", h1: "1 h", h6: "6 h", h24: "24 h", h168: "7 d", h720: "30 d",
+    absTitle: "Exact period", absFrom: "From", absTo: "To", absApply: "Apply", quickTitle: "Quick ranges", absHint: "{0} are kept: since {1}. Drag across a chart to select a period, double-click to zoom out.",
+    shiftBack: "Earlier", shiftFwd: "Later", zoomOut: "Zoom out", errOrder: "“From” must be before “To”", errEmpty: "Enter both dates", errOld: "No data is kept for that time",
+    lastR: "Last {0}", today: "Today", yesterday: "Yesterday", rangeM: "{0} min",
+    rangeH: "{0} h", rangeD: "{0} d", runtimeV: " (by voltage ≈ {0})", offPct: "{0}% of the time", offPctOf: "{0}% of {1} with data",
+    chPower: "Power, W", chSoc: "Battery, %", chGrid: "Grid, V", outages: "Outages", settings: "Settings",
+    load: "Load", peak: "Peak", fromGrid: "From grid", batteryShort: "Battery ±", batteryLegend: "Battery (+charge / −discharge)", batteryCharge: "Battery (+charge)",
+    batteryCurrent: "Battery current", byEnergy: "By energy", byVoltage: "By voltage", voltage: "Voltage", grid: "Grid", noGrid: "Grid off",
+    tgSteps: "1. Create a bot with <b>@BotFather</b> (/newbot) and paste its token.<br>2. Send the bot any message (or add it to a group) and press “Find chat id”.<br>3. Save and send a test.",
+    botToken: "Bot token", chatPh: "e.g. 123456789 or -100…", tgLang: "Message language", tgEnabled: "Send notifications",
+    lowAlert: "When the inverter's battery runs low during an outage", lowPct: "First alert, %", critPct: "Second, urgent, %",
+    floatAlert: "When a full battery is held at charging voltage for long", floatHours: "How many hours to wait", floatHint: "The inverter should switch to the lower float voltage (program 18). At most one alert a day.",
+    lowErr: "Thresholds must be 1–90%, the second below the first", hoursErr: "Hours must be 1–48",
+    sysTitle: "This computer", sysCpu: "CPU", sysTemp: "CPU temperature", sysMem: "Memory", sysDisk: "Disk", sysOf: "{0} of {1}", sysFree: "{0} free", sysUp: "up {0}", sysCores: "cores: {0} · load {1}", sysHot: "hot", sysWarm: "warm", sysOk: "normal", sysErr: "Could not read: {0}", gb: "GB",
+    access: "Access", accHintOff: "There is no password: anyone on your network can view and change settings.", accHintOn: "A password is set. Enter the current one to change anything here.",
+    accCur: "Current password", accNewOff: "New password (8+ characters)", accNewOn: "New password (empty = keep)", accNew2: "New password again", accScope: "What to protect",
+    scopeSettings: "Settings only, anyone may view", scopeAll: "The whole site", accSet: "Turn on password", accOff: "Remove password", accOffQ: "Remove the password? Settings will be open to everyone on the network again.",
+    accNote: "Forgot it? On the computer running the program delete auth.json in the data directory and restart it. The connection is not encrypted, so don't reuse a password from elsewhere.",
+    accMismatch: "The new passwords differ", accNeedCur: "Enter the current password", accDone: "Password saved", accRemoved: "Password removed",
+    login: "Log in", logout: "Log out", loginTitle: "Password required", loginAll: "This dashboard is protected by a password.", loginSet: "Settings are protected by a password. The overview and the inverter page are open without it.",
+    loginBroken: "The password file auth.json is damaged, so login is blocked. Delete it on the computer running the program and restart it.", password: "Password", locked: "login required",
+    nav: "Pages", navMain: "Overview", navInv: "Inverter", faultAlert: "Inverter faults and warnings",
+    faultsNow: "Faults now", faultLog: "Fault journal", noFaults: "No faults", faultsUnknown: "Inverter not responding: fault state unknown", noFaultLog: "Nothing recorded yet",
+    faultCode: "Code {0}", faultMore: " and {0} more", ongoing: "ongoing", lvl_error: "Fault", lvl_warning: "Warning", lvl_info: "For information, this is normal",
+    invSet: "Inverter settings", invSetHint: "View only: this program never changes inverter settings. The number on the left is the program in its menu (hold ENTER for 2 s).",
+    invRead: "read {0}", invErr: "Could not read: {0}", invLoading: "Reading…", factory: "factory {0}", isFactory: "factory", or: " or ", guess: "register address not confirmed, compare with the screen",
+    invAlert: "When the inverter is silent for 3+ min", phoneAlert: "When this computer's battery is low (laptop)", phonePct: "Computer battery threshold, %",
+    save: "Save", detect: "Find chat id", test: "Test", battery: "Battery", capacity: "Capacity, Wh", fullV: "“Full” charge voltage, V",
+    fullVHint: "When the battery holds this voltage for ~5 min with almost no current, the charge counter is reset to 100%. Set it a bit below the float voltage in your inverter settings.",
+    sign: "Battery current direction", signAuto: "Auto", signPlus: "plus = charging", signMinus: "minus = charging",
+    socHint: "Charge “by energy” counts the energy going into and out of the battery. The runtime estimate keeps a 10% reserve and uses the average discharge power since the outage began (for the first 10 min: over the last 10 min). Discharge is higher than the load, because the inverter consumes power too.",
+    outAvg: "Since the outage began: avg load {0} W", outUsed: "used {0}", runtimeBasisOut: "by average discharge since the outage began", runtimeBasisWin: "by average discharge over the last 10 min",
+    socReset: "Reset charge counter…",
+    c_load: "Load", c_flow: "Battery, charge(+)/discharge(−)", c_current: "Battery current", c_bv: "Battery voltage", c_gridV: "Grid voltage",
+    c_gridImp: "Taken from grid", c_pv: "PV power", c_loadPct: "Load", c_pvV: "PV voltage", c_pvA: "PV charge current",
+    c_outV: "Output voltage", c_outHz: "Output frequency", c_invW: "Inverter power", c_ac: "AC heatsink", c_dc: "DC heatsink", c_tr: "Transformer",
+    PowerOn: "Power on", SelfTest: "Self test", OffGrid: "On battery", GridTie: "On grid", Bypass: "On grid (bypass)", Stop: "Stopped", GridCharging: "Grid charging",
+    d: "d", h: "h", min: "min", ago: "{0} ago", secAgo: "{0} s ago",
+    days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    connecting: "connecting…", noPhone: "server unreachable", online: "online", updating: "updating…", invSilent: "inverter not responding",
+    socEnergy: "Charge by energy counter ({0} kWh) · by voltage ~{1}%", socVoltage: "Charge estimated from voltage",
+    runtime: "Estimated runtime: {0}", ttf: "Full in ≈ {0}", onGrid: "Running on grid power",
+    gridOnT: "Grid is on", gridOffT: "Grid is off", gridUnknown: "Grid state unknown", gridDur: "{0} · since {1}", staleMsg: "Data is stale · last read {0}",
+    until: "until ~{0}", low: "Low charge", loading: "Loading…",
+    fxLabel: "Effects on this device", fxAuto: "Auto", fxGlass: "Full: glass with blur", fxLight: "Light: no blur or animation", fxSolid: "No transparency",
+    fxHint: "Saved in this browser only. “Auto” picks the light version on slow computers.",
+    idle: "Battery idle", charging: "⚡ Charging ", discharging: "▼ Discharging ",
+    unmeasured: "not measured", unmeasuredSub: "the inverter did not report load", unmeasuredTip: "not measured",
+    errLast: "Error: {0}", errStartup: "Failed to start ({0}): {1}", clockApprox: "Device clock not synced yet — times are approximate.",
+    pvError: "PV controller not responding: {0}", phoneCharging: "Computer is on external power", phoneNotCharging: "Computer is running on its own battery",
+    noUsb: "no USB device", lastRead: " · last read {0}",
+    noDataPeriod: "No data for this period", collecting: "Collecting history (one point every 30 s)…", noData: "no data",
+    now: "now", unsure: "(approximate: data gap)", noOutages: "No outages in this period",
+    measured: "measured {0}", sAvgLoad: "Avg load", sPeak: "Peak load", sUsed: "Consumed", sOutages: "Outages", sOff: "Without grid",
+    histErr: "History unavailable ({0}), retrying…",
+    tokenSaved: "saved (…{0}), leave empty",
+    signLearned: "Auto: detected that charging = {0}. If it shows the opposite, pick it manually.", plus: "plus", minus: "minus",
+    signDefault: "Auto: assuming minus = charging for now (true on HBP18). Confirmed during the first outage without sun.",
+    tgLastErr: "Last error: {0}", tgLastSent: "Last message sent {0}", pctErr: "Computer battery threshold: 1–90%", saved: "Saved",
+    whErr: "Capacity: 100–100000 Wh (e.g. 3000 for 3 kWh)", fvErr: "Full-charge voltage: 10–70 V",
+    resetConfirm: "Reset the charge counter? The new value will be taken from the battery voltage (accurate only at rest).", resetDone: "Reset; the new value will appear in a few seconds",
+    sending: "Sending…", sent: "Sent, check Telegram", searching: "Searching…", notFound: "Nothing found. Send the bot a message and try again.",
+    found: "Found: {0}. Press “Save”.", pickChat: "Pick a chat:", picked: "Selected. Press “Save”.",
+    appearance: "Appearance", theme: "Theme", themeOff: "Dark glass (normal)", themeLight: "Light glass", themeAuto: "By season: Halloween Oct 24–Nov 1, Christmas Dec 15–Jan 15", themeXmas: "Christmas & New Year 🎄",
+    themeHalloween: "Halloween 🎃", themeKawaii: "Kawaii, pink 🎀", themePortal: "Portal, sci-fi 🧪",
+    halloweenMsg: "🎃 Happy Halloween! The battery isn't afraid of the dark 🦇", kawaiiMsg: "🎀 Light, warmth and kittens 💖", portalMsg: "🧪 Energy from another dimension. The portal is stable 🛸",
+    music: "Play a tune",
+    themeHint: "Festive themes add animation and a tune button in the header (🔔 Jingle Bells, 🎹 Bach's Toccata, 🎵 Twinkle Twinkle, 🛸 a space tune). Saved on the server, so it is the same for everyone opening the dashboard.",
+    xmasMsg: "🎄 Merry Christmas and Happy New Year! May the lights stay on and the battery rest ✨",
+    backup: "Backup", backupDl: "Download backup", backupRestore: "Restore from file…",
+    backupHint: "A copy of the settings (including the Telegram token), charge counter, history and outages is saved automatically every hour to {0}. The file contains the bot token, don't share it.",
+    backupLast: "Last auto backup: {0}.", backupNone: "No auto backup yet (the first one is ~2 min after start).", backupErr: "Auto backup error: {0}",
+    reinstallHint: "First run? If Must Monitor already ran on a phone or another computer, restore the settings and history from a backup on this page.",
+    restoring: "Restoring…", restored: "Restored: {0} history rows, {1} events. Settings applied.", restoreConfirm: "Restore from {0}? Settings will be replaced, history merged.",
+  },
+};
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let LANG = store.get("lang") || ((navigator.language || "").match(/^(uk|ru)/i) ? "uk" : "en");
+if (!I18N[LANG]) LANG = "uk";
+const t = (k, ...a) => { let s = (I18N[LANG][k] ?? I18N.uk[k] ?? k); a.forEach((x, i) => { s = s.replace("{" + i + "}", x); }); return s; };
+
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
+  for (const b of $("tabs").children) b.textContent = t("h" + b.dataset.h);
+  for (const id of ["btnBack", "btnFwd", "btnOut"]) $(id).title = t($(id).dataset.i18nAria);
+  renderRangeTabs();
+  $("langBtn").textContent = LANG === "uk" ? "EN" : "УКР";
+  $("cards").innerHTML = cardsHtml(CARDS);
+  $("cards2").innerHTML = cardsHtml(CARDS2);
+}
+function setLang(l) {
+  LANG = l; store.set("lang", l);
+  applyStatic();
+  if (LIVE) renderLive();
+  renderStatus();
+  renderHistory();
+  if (SETTINGS) applySettings(SETTINGS);
+  renderInverter(); renderAccess(); renderSystem();
+}
+
+// ---------- config ----------
+// [key, label key, unit, decimals]
+const CARDS = [
+  ["must_load_power_watts", "c_load", "W", 0],
+  ["must_pv_power_watts", "c_pv", "W", 0],
+  ["must_grid_voltage_volts", "c_gridV", "V", 0],
+  ["must_grid_import_watts", "c_gridImp", "W", 0],
+  ["must_battery_voltage_volts", "c_bv", "V", 1],
+];
+const CARDS2 = [
+  ["bat_flow_w", "c_flow", "W", 0],
+  ["bat_flow_a", "c_current", "A", 1],
+  ["must_load_percent", "c_loadPct", "%", 0],
+  ["must_pv_voltage_volts", "c_pvV", "V", 1],
+  ["must_pv_charger_current_amps", "c_pvA", "A", 1],
+  ["must_inverter_voltage_volts", "c_outV", "V", 1],
+  ["must_inverter_frequency_hertz", "c_outHz", "Hz", 2],
+  ["must_inverter_power_watts", "c_invW", "W", 0],
+  ["must_ac_radiator_temp_celsius", "c_ac", "°C", 0],
+  ["must_dc_radiator_temp_celsius", "c_dc", "°C", 0],
+  ["must_transformer_temp_celsius", "c_tr", "°C", 0],
+];
+const GAP_S = 95;           // break lines when points are further apart (history step is 30 s)
+const NODATA_S = 600;       // a hole this long in history = monitoring was not running
+const STALE_WARN_S = 12;    // amber: one or two polls missed (e.g. during grid switchover)
+const STALE_BAD_S = 25;     // red: the inverter is really not answering
+const $ = id => document.getElementById(id);
+const num = x => typeof x === "number" && Number.isFinite(x);
+
+// Server clock: ages and "since" are computed against the device's time, not the viewer's.
+let srvOffset = 0;
+const nowMs = () => Date.now() + srvOffset;
+
+async function fetchJson(url, opts = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), opts.timeout || 6000);
+  try {
+    const r = await fetch(url, { cache: "no-store", ...opts, signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) loadAuth();   // the password was set or changed elsewhere, or the login expired
+    if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+    return j;
+  } finally { clearTimeout(timer); }
+}
+const post = (url, data) => fetchJson(url, { method: "POST", headers: { "X-Must-Monitor": "1" }, body: new URLSearchParams({ ...data, lang: LANG }) });
+
+function cardsHtml(list) {
+  return list.map(([k, label, unit]) =>
+    `<div class="card"><div class="k">${t(label)}, ${unit}</div><div class="v" id="c_${k}">–</div><div class="s" id="s_${k}"></div></div>`).join("");
+}
+
+function fmtDur(h) {
+  if (!isFinite(h) || h <= 0) return "–";
+  const m = Math.round(h * 60);
+  const u = (n, k) => n + "\u00a0" + t(k);   // never break between a number and its unit
+  if (m < 60) return u(m, "min");
+  const d = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60), mm = m % 60;
+  return (d ? u(d, "d") + " " : "") + u(hh, "h") + " " + u(mm, "min");
+}
+const pad2 = n => String(n).padStart(2, "0");
+const hm = ts => { const d = new Date(ts * 1000); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); };
+const dayName = d => t("days")[d.getDay()];
+const dayMon = d => pad2(d.getDate()) + "." + pad2(d.getMonth() + 1);
+const dayHm = ts => {   // the day of the week is ambiguous for anything older than a week
+  const d = new Date(ts * 1000), now = nowMs();
+  return (d.toDateString() === new Date(now).toDateString() ? "" : (now - d > 6 * 86400000 ? dayMon(d) : dayName(d)) + " ") + hm(ts);
+};
+
+// ---------- live state ----------
+let LIVE = null, lastFetchOk = 0, fetchFailed = false;
+
+function setCard(k, x, d, sub, na) {
+  const el = $("c_" + k); if (!el) return;
+  el.className = "v" + (na ? " na" : "");
+  el.textContent = na ? na : num(x) ? x.toFixed(d) : "–";
+  const s = $("s_" + k); if (s) s.textContent = sub || "";
+}
+
+const fmtAge = s => s < 90 ? t("secAgo", Math.round(s)) : t("ago", fmtDur(s / 3600));
+function renderStatus() {
+  const set = (text, cls, age) => { if ($("status").textContent !== text) $("status").textContent = text; $("statusAge").textContent = age; $("statusChip").className = "chip " + cls; };
+  if (locked(true)) return set(t("locked"), "warn", "");
+  if (!LIVE) return fetchFailed ? set(t("noPhone"), "bad", "") : set(t("connecting"), "", "");
+  const sinceFetch = (Date.now() - lastFetchOk) / 1000;
+  const age = LIVE.lastOk ? (nowMs() - LIVE.lastOk) / 1000 : Infinity;
+  let text, cls;
+  if (sinceFetch > STALE_BAD_S) { text = t("noPhone"); cls = "bad"; }
+  else if (age <= STALE_WARN_S) { text = t("online"); cls = "ok"; }
+  else if (age <= STALE_BAD_S) { text = t("updating"); cls = "warn"; }
+  else { text = t("invSilent"); cls = "bad"; }
+  set(text, cls, cls !== "ok" && isFinite(age) ? " · " + fmtAge(age) : "");
+  const stale = cls === "bad";
+  $("hero").classList.toggle("stale", stale);
+  const msg = stale && LIVE.lastOk ? t("staleMsg", dayHm(LIVE.lastOk / 1000)) : "";
+  if ($("staleMsg").textContent !== msg) $("staleMsg").textContent = msg;
+}
+
+async function refresh() {
+  if (locked(true)) return renderStatus();
+  try {
+    const s = await fetchJson("/api/state");
+    if (num(s.now)) srvOffset = s.now - Date.now();
+    LIVE = s; lastFetchOk = Date.now();
+    if (s.theme && s.theme !== store.get("theme")) { store.set("theme", s.theme); applyTheme(); }
+    renderLive();
+  } catch (e) { fetchFailed = true; /* the status ticker shows the age */ }
+  renderStatus();
+}
+
+function renderLive() {
+  const s = LIVE, v = Object.assign({}, s.values || {});
+  renderFaultBadge(s.faults || []);
+  $("state").textContent = s.workState ? t(s.workState) : "–";
+
+  const soc = num(v.must_battery_soc_percent) ? v.must_battery_soc_percent
+    : num(v.must_battery_soc_energy_percent) ? v.must_battery_soc_energy_percent : v.must_battery_soc_estimate_percent;
+  const socV = v.must_battery_soc_estimate_percent;
+  $("soc").textContent = num(soc) ? "~" + Math.round(soc) + "%" : "–";
+  $("socbar").style.width = (num(soc) ? soc : 0) + "%";
+  $("socbar").style.background = !num(soc) ? "var(--line)" : soc < 20 ? "var(--bad)" : soc < 40 ? "var(--warn)" : "var(--ok)";
+  $("low").textContent = num(soc) && soc < 20 ? "⚠ " + t("low") : "";
+  const src = s.socSource === "energy" ? t("socEnergy", (s.batteryWh / 1000).toFixed(1), num(socV) ? Math.round(socV) : "–")
+    : s.socSource === "voltage" ? t("socVoltage") : "";
+
+  const rt = v.must_battery_runtime_seconds, ttf = v.must_battery_time_to_full_seconds;
+  const gridOn = s.gridOn != null ? s.gridOn : (v.must_grid_voltage_volts || 0) > 150;
+  const rtV = v.must_battery_runtime_voltage_seconds;
+  // second opinion by voltage, only when the main estimate is energy-based (otherwise it is the same number)
+  const rtVtxt = s.socSource === "energy" && num(rtV) && rtV > 0 ? t("runtimeV", fmtDur(rtV / 3600)) : "";
+  $("runtime").textContent = num(rt) && rt > 0 ? t("runtime", fmtDur(rt / 3600)) : num(ttf) && ttf > 0 ? t("ttf", fmtDur(ttf / 3600)) : gridOn ? t("onGrid") : "";
+
+  const hasRt = num(rt) && rt > 0;
+  $("runtime").className = "runtime" + (hasRt && !gridOn ? " big" : "");
+  $("until").textContent = hasRt ? t("until", dayHm(nowMs() / 1000 + rt)) + rtVtxt : "";
+  $("socsrc").textContent = [src, hasRt ? t(v.must_battery_runtime_basis === 1 ? "runtimeBasisOut" : "runtimeBasisWin") : ""].filter(Boolean).join(" · ");
+  // averages since the grid went off (server-side, survives app restarts)
+  const oa = v.must_outage_load_avg_watts, ou = v.must_outage_soc_used_percent, oe = v.must_outage_energy_wh;
+  const used = [num(ou) && ou >= 0.5 ? Math.round(ou) + "%" : "", num(oe) && oe >= 10 ? (oe / 1000).toFixed(2) + " kWh" : ""].filter(Boolean).join(", ");
+  $("outline").textContent = !gridOn && num(oa) ? t("outAvg", Math.round(oa)) + (used ? " · " + t("outUsed", used) : "") : "";
+
+  const known = s.gridOn != null;
+  $("gridbox").className = "gridbox" + (known ? s.gridOn ? " on" : " off" : "");
+  $("gicon").textContent = known ? s.gridOn ? "✓" : "!" : "?";
+  $("gtitle").textContent = t(known ? s.gridOn ? "gridOnT" : "gridOffT" : "gridUnknown");
+  $("gridline").textContent = known && s.gridSince ? t("gridDur", fmtDur((nowMs() - s.gridSince) / 3600000), dayHm(s.gridSince / 1000)) : "";
+
+  v.bat_flow_w = v.must_battery_charge_power_watts;
+  v.bat_flow_a = v.must_battery_charge_current_amps;
+  const fl = $("flow"), fw = v.bat_flow_w, fa = v.bat_flow_a;
+  if (!num(fw)) { fl.className = "flow"; fl.textContent = ""; }
+  else if (Math.abs(fw) < 15) { fl.className = "flow"; fl.textContent = t("idle"); }
+  else {
+    const chg = fw > 0;
+    fl.className = "flow " + (chg ? "chg" : "dis");
+    fl.textContent = t(chg ? "charging" : "discharging") + (num(fa) ? Math.abs(fa).toFixed(1) + " A · " : "") + Math.abs(Math.round(fw)) + " W";
+  }
+
+  const unmeasured = v.must_load_power_unmeasured === 1;
+  for (const [k, , , d] of CARDS.concat(CARDS2)) {
+    if (k === "must_load_power_watts" && unmeasured) setCard(k, null, d, t("unmeasuredSub"), t("unmeasured"));
+    else if (k === "must_load_percent" && unmeasured) setCard(k, null, d, "", "—");
+    else setCard(k, v[k], d);
+  }
+
+  const alerts = [];
+  if (!s.online && s.lastError) alerts.push(t("errLast", s.lastError));
+  for (const [k, e] of Object.entries(s.startupErrors || {})) alerts.push(t("errStartup", k, e));
+  if (s.clockApproximate) alerts.push(t("clockApprox"));
+  if (s.chargerError) alerts.push(t("pvError", s.chargerError));
+  $("alert").textContent = alerts.join(" · ");
+
+  const ph = $("phone");
+  if (num(s.deviceBattery)) {
+    ph.hidden = false;
+    ph.textContent = "💻 " + Math.round(s.deviceBattery) + "%" + (s.deviceCharging ? " ⚡" : "");
+    ph.className = "chip" + (!s.deviceCharging && s.deviceBattery <= 15 ? " bad" : "");
+    ph.title = t(s.deviceCharging ? "phoneCharging" : "phoneNotCharging");
+  } else ph.hidden = true;
+
+  $("meta").textContent = (s.device || t("noUsb")) + (s.lastOk ? t("lastRead", dayHm(s.lastOk / 1000)) : "");
+  renderOutages();
+}
+
+// ---------- history ----------
+const QUICK = [0.25, 0.5, 1, 3, 6, 12, 24, 48, 168, 336, 720, "today", "yesterday"];
+const RAW_H = 24;            // longer periods are averaged by the server
+let RETENTION_H = 90 * 24;   // updated from /api/history
+const MIN_RANGE_H = 0.25, MIN_ZOOM_S = 300;
+// The period shown: the last RANGE_H hours, or, if ABS = { from, to } (unix seconds) is set, exactly that one.
+let RANGE_H = +(store.get("rangeH") || 24), ABS = null;
+if (!(RANGE_H >= MIN_RANGE_H && RANGE_H <= RETENTION_H)) RANGE_H = 24;
+// HIST: raw rows of the last RAW_H hours. LONG: { key, at, data } rows of a longer or a past period.
+let HIST = null, LONG = null, EVENTS = null, CHARTS = [], hoverT = null, dragT = null, drawQueued = false;
+
+const viewKey = () => ABS ? ABS.from + "-" + ABS.to : "h" + RANGE_H;
+const viewBounds = () => { const t1 = ABS ? ABS.to : nowMs() / 1000; return [ABS ? ABS.from : t1 - RANGE_H * 3600, t1]; };
+const needsLong = () => !!ABS || RANGE_H > RAW_H;
+const oldest = () => nowMs() / 1000 - RETENTION_H * 3600;
+const fmtRange = h => h < 1 ? t("rangeM", Math.round(h * 60)) : h > 24 && h % 24 === 0 ? t("rangeD", h / 24) : t("rangeH", +h.toFixed(1));
+function fmtAbs({ from, to }) {
+  const a = new Date(from * 1000), b = new Date(to * 1000 - 1);
+  return dayMon(a) + " " + hm(from) + " – " + (a.toDateString() === b.toDateString() ? "" : dayMon(b) + " ") + (hm(to) === "00:00" ? "24:00" : hm(to));
+}
+function renderRangeTabs() {
+  for (const b of $("tabs").children) {
+    b.hidden = +b.dataset.h > RETENTION_H;
+    b.setAttribute("aria-pressed", String(!ABS && +b.dataset.h === RANGE_H));
+  }
+  $("pickBtn").innerHTML = '<span class="ic" aria-hidden="true">🕒 </span>' + (ABS ? fmtAbs(ABS) : t("lastR", fmtRange(RANGE_H))) + " ▾";
+  $("btnFwd").disabled = !ABS;
+  $("btnOut").disabled = !ABS && RANGE_H >= RETENTION_H;
+  $("absHint").textContent = t("absHint", fmtRange(RETENTION_H), dayHm(oldest()));
+  $("quick").innerHTML = QUICK.filter(q => typeof q === "string" || q <= RETENTION_H).map(q =>
+    `<button type="button" data-q="${q}" aria-pressed="${!ABS && q === RANGE_H}">${typeof q === "string" ? t(q) : t("lastR", fmtRange(q))}</button>`).join("");
+}
+function viewChanged() {
+  hoverT = dragT = null;
+  renderRangeTabs();
+  renderHistory();
+  if (needsLong()) loadLong();
+}
+function setRange(h) {
+  ABS = null;
+  RANGE_H = Math.max(MIN_RANGE_H, Math.min(RETENTION_H, h)); store.set("rangeH", RANGE_H);
+  viewChanged();
+}
+function setAbs(from, to) {   // clamped to what is stored; a period is never shorter than MIN_ZOOM_S
+  const now = Math.floor(nowMs() / 1000), min = Math.floor(oldest());
+  to = Math.min(now, Math.max(min + MIN_ZOOM_S, Math.round(to)));
+  from = Math.min(to - MIN_ZOOM_S, Math.max(min, Math.round(from)));
+  ABS = { from, to }; RANGE_H = (to - from) / 3600;
+  viewChanged();
+}
+function shiftView(dir) {
+  const [a, b] = viewBounds(), d = (b - a) / 2 * dir, now = nowMs() / 1000;
+  if (b + d >= now) {   // caught up with the present: follow it again
+    if (b - a >= MIN_RANGE_H * 3600) return setRange(+((b - a) / 3600).toFixed(4));
+    return setAbs(now - (b - a), now);
+  }
+  const from = Math.max(oldest(), a + d);
+  setAbs(from, from + (b - a));
+}
+function zoomOut() {
+  const [a, b] = viewBounds(), w = b - a, now = nowMs() / 1000;
+  if (!ABS || b + w / 2 >= now) return setRange(+(Math.min(RETENTION_H, w * 2 / 3600)).toFixed(4));
+  setAbs(a - w / 2, b + w / 2);
+}
+const toLocal = ts => { const d = new Date(ts * 1000); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + "T" + hm(ts); };
+function togglePicker(show, refocus) {
+  $("pop").hidden = !show; $("pickBtn").setAttribute("aria-expanded", String(show));
+  if (!show) { if (refocus) $("pickBtn").focus(); return; }
+  renderRangeTabs();
+  const [a, b] = viewBounds(), lim = [toLocal(oldest()), toLocal(nowMs() / 1000)];
+  for (const [id, v] of [["absFrom", a], ["absTo", b]]) { $(id).min = lim[0]; $(id).max = lim[1]; $(id).value = toLocal(v); }
+  $("absErr").textContent = "";
+  $("absFrom").focus();
+}
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { togglePicker(false); setRange(+b.dataset.h); } });
+$("pickBtn").onclick = () => togglePicker($("pop").hidden, true);
+$("btnBack").onclick = () => shiftView(-1);
+$("btnFwd").onclick = () => shiftView(1);
+$("btnOut").onclick = zoomOut;
+$("quick").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const q = b.dataset.q, d = new Date(nowMs());
+  togglePicker(false, true);
+  if (q !== "today" && q !== "yesterday") return setRange(+q);
+  d.setHours(0, 0, 0, 0);
+  const mid = d / 1000;
+  if (q === "today") return setAbs(mid, nowMs() / 1000);
+  d.setDate(d.getDate() - 1);
+  setAbs(d / 1000, mid);
+});
+$("absForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const from = new Date($("absFrom").value) / 1000, to = new Date($("absTo").value) / 1000;
+  const err = !(from && to) ? "errEmpty" : from >= to ? "errOrder" : to <= oldest() ? "errOld" : from >= nowMs() / 1000 ? "errOld" : "";
+  $("absErr").textContent = err ? t(err) : "";
+  if (err) return;
+  togglePicker(false, true);
+  setAbs(from, to);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("pop").hidden) togglePicker(false, true); });
+document.addEventListener("pointerdown", e => { if (!$("pop").hidden && !e.target.closest("#picker")) togglePicker(false); });
+
+function niceTicks(lo, hi, n) {
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = [];
+  for (let v = Math.floor(lo / step) * step; v <= Math.ceil(hi / step) * step + step / 2; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+
+function nearest(rows, ts, gap = GAP_S) {
+  let a = 0, b = rows.length - 1;
+  if (b < 0) return null;
+  while (b - a > 1) { const m = (a + b) >> 1; if (rows[m][0] < ts) a = m; else b = m; }
+  const r = Math.abs(rows[a][0] - ts) <= Math.abs(rows[b][0] - ts) ? rows[a] : rows[b];
+  return Math.abs(r[0] - ts) <= gap ? r : null;
+}
+
+// Robust range: short spikes (kettle, switchover) must not flatten everything else.
+function robustRange(vals) {
+  if (!vals.length) return [0, 1];
+  const s = vals.slice().sort((a, b) => a - b);
+  const q = p => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
+  const lo = q(0.005), hi = q(0.995);
+  const pad = (hi - lo) * 0.1 || 1;
+  return [lo - (lo < 0 ? pad : 0), hi + pad];
+}
+
+const L = 40, R = 8, T = 8, B = 20;
+// Chart colours come from the theme's CSS variables; series name a variable ("load") or give a literal colour.
+let CHART_COLORS = null;
+function chartColors() {
+  if (CHART_COLORS) return CHART_COLORS;
+  const cs = getComputedStyle(document.body), v = k => cs.getPropertyValue(k).trim();
+  const out = {};
+  for (const k of ["text", "strong", "grid", "zero", "cross", "tip", "tipline", "hole", "hatch", "shade"]) out[k] = v("--c-" + k);
+  for (const k of ["dim", "load", "pv", "bat", "ok", "fg", "bad"]) out[k] = v("--" + k);
+  out.gridV = v("--grid");
+  return CHART_COLORS = out;
+}
+function withAlpha(c, a) {
+  if (a == null) return c;
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
+  return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : c;
+}
+const minus = x => String(x).replace("-", "\u2212");
+const kfmt = v => minus(Math.abs(v) >= 1000 ? +(v / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1) + "k" : Math.round(v));
+function rr(ctx, x, y, w, h, r) {   // ctx.roundRect is missing in older browsers
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+// Points of one series as unbroken segments of { x, lo, hi, m, up }: lo/hi are the extremes, m the mean,
+// up = the extremes come in the order lo, hi. If there are more points than pixels, each covers BW pixels.
+const BW = 2;
+function segments(c, s, X, pw) {
+  const segs = [], many = c.rows.length > 1.5 * pw / BW, gap = c.gap || GAP_S;
+  let cur = null, p = null, key = 0, prevT = -Infinity;
+  for (const r of c.rows) {
+    let y = r[s.i];
+    if (!num(y) || (s.skipBelow && y < s.skipBelow)) { cur = p = null; prevT = -Infinity; continue; }
+    if (r[0] - prevT > gap || !cur) { segs.push(cur = []); p = null; }
+    prevT = r[0];
+    const x = X(r[0]), k = Math.floor((x - L) / BW), top = s.maxI >= 0 && num(r[s.maxI]) ? Math.max(y, r[s.maxI]) : y;
+    if (!many || !p || k !== key) { cur.push(p = { x, lo: y, hi: top, m: y, n: 1, sx: x, sm: y, up: true }); key = k; continue; }
+    p.n++; p.sx += x; p.sm += y; p.x = p.sx / p.n; p.m = p.sm / p.n;
+    if (y < p.lo) { p.lo = y; p.up = false; }
+    if (top > p.hi) { p.hi = top; p.up = true; }
+  }
+  return { segs, many };
+}
+// Everything that does not follow the pointer. Kept in a bitmap, so moving the mouse stays cheap on slow computers.
+function paintBase(c, ctx, W, H, C) {
+  const pw = W - L - R, ph = H - T - B;
+  const { rows, t0, t1, series, opt } = c;
+  c.X = c.Y = null;
+  if (rows.length < 2) {
+    ctx.fillStyle = C.dim; ctx.font = "14px system-ui";
+    ctx.fillText(HIST && HIST.rows.length ? t("noDataPeriod") : t("collecting"), 10, 30);
+    return;
+  }
+
+  let lo, hi;
+  if (opt.robust) {
+    const vals = [];
+    for (const r of rows) for (const s of series) if (!s.hidden && s.scale !== false && num(r[s.i])) vals.push(r[s.i]);
+    [lo, hi] = robustRange(vals);
+  } else {
+    lo = Infinity; hi = -Infinity;
+    for (const r of rows) for (const s of series) if (!s.hidden && num(r[s.i])) { lo = Math.min(lo, r[s.i]); hi = Math.max(hi, r[s.i]); }
+    if (!isFinite(lo)) { lo = 0; hi = 1; }
+  }
+  if (opt.min != null) lo = Math.min(lo, opt.min);
+  if (opt.max != null) hi = Math.max(hi, opt.max);
+  if (opt.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (hi - lo < (opt.minSpan || 1)) { const m = (hi + lo) / 2, h = (opt.minSpan || 1) / 2; lo = m - h; hi = m + h; }
+  const ticks = niceTicks(lo, hi, 4);
+  lo = ticks[0]; hi = ticks[ticks.length - 1];
+  // Spikes beyond the robust range get a compressed band at the top / bottom instead of being cut off:
+  // the main scale stays detailed and the spike is still drawn to its real height.
+  let dLo = Infinity, dHi = -Infinity;
+  if (opt.robust) for (const r of rows) for (const s of series) if (!s.hidden && s.i >= 0 && num(r[s.i])) { dLo = Math.min(dLo, r[s.i]); dHi = Math.max(dHi, r[s.i], s.maxI >= 0 && num(r[s.maxI]) ? r[s.maxI] : -Infinity); }
+  const topB = dHi > hi ? Math.round(ph * 0.2) : 0, botB = dLo < lo ? Math.round(ph * 0.2) : 0;
+  const mainH = ph - topB - botB;
+  const X = ts => L + (ts - t0) / (t1 - t0) * pw;
+  const Y = y => y > hi && topB ? T + topB * (1 - (y - hi) / (dHi - hi))
+    : y < lo && botB ? T + topB + mainH + botB * (lo - y) / (lo - dLo)
+    : T + topB + mainH - (y - lo) / (hi - lo) * mainH;
+
+  ctx.fillStyle = C.shade;
+  for (const [a, b] of opt.shade || []) ctx.fillRect(X(a), T, Math.max(1, X(b) - X(a)), ph);
+  ctx.fillStyle = C.bad;   // a solid strip on top: outages must not depend on seeing a faint tint
+  for (const [a, b] of opt.shade || []) ctx.fillRect(X(a), T - 4, Math.max(2, X(b) - X(a)), 4);
+  // holes in the data: monitoring was off, nothing is known about that time (drawn over outage shading)
+  for (const [a, b] of c.holes || []) {
+    const xa = X(a), xb = X(b);
+    ctx.fillStyle = C.hole; ctx.fillRect(xa, T, xb - xa, ph);
+    ctx.strokeStyle = C.hatch; ctx.lineWidth = 1;
+    ctx.save(); ctx.beginPath(); ctx.rect(xa, T, xb - xa, ph); ctx.clip();
+    for (let x = xa - ph; x < xb; x += 10) { ctx.beginPath(); ctx.moveTo(x, T + ph); ctx.lineTo(x + ph, T); ctx.stroke(); }
+    ctx.restore();
+    if (xb - xa > 70) { ctx.fillStyle = C.dim; ctx.font = "12px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t("noData"), (xa + xb) / 2, T + ph / 2); }
+  }
+
+  ctx.font = "12px system-ui"; ctx.textBaseline = "middle"; ctx.textAlign = "right";
+  for (const v of ticks) {
+    ctx.strokeStyle = v === 0 ? C.zero : C.grid; ctx.lineWidth = 1; ctx.globalAlpha = v === 0 ? 1 : 0.7;
+    ctx.beginPath(); ctx.moveTo(L, Math.round(Y(v)) + .5); ctx.lineTo(W - R, Math.round(Y(v)) + .5); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.text; ctx.fillText(minus(Math.abs(v) >= 1000 ? (v / 1000) + "k" : v), L - 6, Y(v));
+  }
+  // compressed bands: tinted, dashed edge, labelled with the extreme value
+  for (const [on, y0, h, edge, val] of [[topB, T, topB, T + topB, dHi], [botB, T + topB + mainH, botB, T + topB + mainH, dLo]]) {
+    if (!on) continue;
+    ctx.fillStyle = withAlpha(C.grid, null); ctx.globalAlpha = 0.2; ctx.fillRect(L, y0, pw, h); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.zero; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(L, Math.round(edge) + .5); ctx.lineTo(W - R, Math.round(edge) + .5); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.text; ctx.textBaseline = val === dHi ? "top" : "bottom";
+    ctx.fillText(kfmt(val), L - 6, val === dHi ? T : T + ph);
+    ctx.textBaseline = "middle";
+  }
+
+  c.X = X; c.Y = Y;
+
+  // x ticks on local time boundaries; midnight gets a line and the day
+  const span = t1 - t0;
+  const step = [600, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 432000, 604800].find(st => span / st <= Math.min(12, Math.floor(pw / 55))) || 1209600;
+  const off = new Date().getTimezoneOffset() * 60;
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let ts = Math.ceil((t0 - off) / step) * step + off; ts <= t1; ts += step) {
+    const x = X(ts), d = new Date(ts * 1000), midnight = d.getHours() === 0 && d.getMinutes() === 0;
+    if (midnight) {
+      ctx.strokeStyle = C.grid; ctx.lineWidth = 1; ctx.globalAlpha = span > 8 * 86400 ? 0.4 : 0.8;
+      ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, T); ctx.lineTo(Math.round(x) + .5, T + ph); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    if (x < L + 14 || x > W - R - 14) continue;
+    ctx.fillStyle = midnight ? C.strong : C.text; ctx.font = (midnight ? "bold " : "") + "12px system-ui";
+    ctx.fillText(midnight ? (span > 7.5 * 86400 ? dayMon(d) : dayName(d) + " " + d.getDate()) : hm(ts), x, T + ph + 5);
+  }
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip(); ctx.lineJoin = "round";
+  const zeroY = Y(Math.max(lo, Math.min(hi, 0)));
+  const path = pts => { ctx.beginPath(); pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); };
+  const area = (pts, base) => { path(pts); ctx.lineTo(pts[pts.length - 1][0], base); ctx.lineTo(pts[0][0], base); ctx.closePath(); ctx.fill(); };
+  // a line along zero says nothing: skip it, but keep the slopes down to it
+  const line = (pts, vals, zero) => {
+    const nil = k => k < 0 || k >= vals.length || Math.abs(vals[k]) < zero;
+    ctx.beginPath(); let pen = false;
+    pts.forEach(([x, y], k) => {
+      if (zero && nil(k) && nil(k - 1) && nil(k + 1)) { pen = false; return; }
+      pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true;
+    });
+    ctx.stroke();
+  };
+  for (const s of series) {
+    if (s.hidden || s.i < 0) continue;
+    const col = C[s.color] || s.color, { segs, many } = segments(c, s, X, pw);
+    const g = ctx.createLinearGradient(0, T, 0, T + ph), z = Math.max(0, Math.min(1, (zeroY - T) / ph));
+    if (s.fill) {
+      g.addColorStop(0, withAlpha(col, s.fill));
+      if (s.both) { g.addColorStop(z, withAlpha(col, 0.03)); g.addColorStop(1, withAlpha(col, s.fill)); }
+      else g.addColorStop(1, withAlpha(col, 0.02));
+    }
+    ctx.setLineDash(s.dash || []);
+    ctx.strokeStyle = withAlpha(col, s.alpha); ctx.lineWidth = s.width || 1.6;
+    for (const seg of segs) {
+      if (s.both && many) {   // charging and discharging are never averaged together
+        ctx.lineWidth = 1;
+        for (const v of [seg.map(q => Math.max(0, q.hi)), seg.map(q => Math.min(0, q.lo))]) {
+          const pts = seg.map((q, k) => [q.x, Y(v[k])]);
+          ctx.fillStyle = g; area(pts, zeroY); line(pts, v, s.skipZero);
+        }
+        continue;
+      }
+      if (s.maxI >= 0) {   // from the lowest to the highest load
+        path(seg.map(q => [q.x, Y(q.hi)]));
+        for (let k = seg.length - 1; k >= 0; k--) ctx.lineTo(seg[k].x, Y(seg[k].lo));
+        ctx.closePath(); ctx.fillStyle = withAlpha(col, span > 8 * 86400 ? 0.12 : 0.22); ctx.fill();
+      }
+      const pts = [], vals = [];
+      for (const q of seg) for (const v of s.minmax && q.hi - q.lo > s.minmax ? (q.up ? [q.lo, q.hi] : [q.hi, q.lo]) : [q.m]) { pts.push([q.x, Y(v)]); vals.push(v); }
+      if (s.fill) { ctx.fillStyle = g; area(pts, s.both || lo < 0 ? zeroY : T + ph); }
+      line(pts, vals, s.skipZero);
+    }
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function draw(c) {
+  const C = chartColors(), el = c.el, dpr = window.devicePixelRatio || 1;
+  const W = el.clientWidth, H = el.clientHeight;
+  if (!W) return;
+  const ctx = el.getContext("2d"), base = el.baseLayer || (el.baseLayer = document.createElement("canvas"));
+  const key = [W, H, dpr, LANG].join();
+  if (base.owner !== c || base.key !== key || base.colors !== C) {
+    el.width = base.width = Math.round(W * dpr); el.height = base.height = Math.round(H * dpr);
+    const b = base.getContext("2d");
+    b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintBase(c, b, W, H, C);
+    base.owner = c; base.key = key; base.colors = C;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, el.width, el.height);
+  ctx.drawImage(base, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!c.X) return;
+  const pw = W - L - R, ph = H - T - B, { rows, t0, t1, series, X, Y } = c;
+
+  if (dragT) {   // the period being selected
+    const xa = X(Math.max(t0, Math.min(...dragT))), xb = X(Math.min(t1, Math.max(...dragT)));
+    ctx.fillStyle = withAlpha(C.load, 0.22); ctx.fillRect(xa, T, xb - xa, ph);
+    ctx.strokeStyle = C.load; ctx.lineWidth = 1; ctx.strokeRect(xa + .5, T + .5, Math.max(1, xb - xa - 1), ph - 1);
+  }
+  if (hoverT == null || hoverT < t0 || hoverT > t1) return;
+  const r = nearest(rows, hoverT, c.gap || GAP_S);
+  if (!r) return;
+  const x = X(r[0]);
+  ctx.strokeStyle = C.cross; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, T); ctx.lineTo(Math.round(x) + .5, T + ph); ctx.stroke();
+  const lines = [];   // [label, value, dot colour]
+  for (const s of series.slice().sort((a, b) => (a.ord || 9) - (b.ord || 9))) {
+    if (s.i < 0 || (s.extra && pw < 500)) continue;
+    const col = s.hidden ? null : C[s.color] || s.color;
+    if (!num(r[s.i])) { if (s.naLabel && r[s.naFlag] === 1) lines.push([t(s.label), t(s.naLabel), col]); continue; }
+    if (col) {
+      ctx.beginPath(); ctx.arc(x, Math.max(T, Math.min(T + ph, Y(r[s.i]))), 4, 0, 7);
+      ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = C.tip; ctx.lineWidth = 2; ctx.stroke();
+    }
+    lines.push([t(pw < 500 && s.short || s.label), minus(r[s.i].toFixed(s.dec || 0)) + " " + s.unit, col]);
+  }
+  const head = RANGE_H >= 24 || ABS ? dayHm(r[0]) : hm(r[0]), PAD = 10, RH = 18;
+  const width = (f, x) => { ctx.font = f; return ctx.measureText(x).width; };
+  const F = "12px system-ui", FB = "bold 12px system-ui", FH = "bold 13px system-ui";
+  const lw = Math.max(0, ...lines.map(q => width(F, q[0]))), vw = Math.max(0, ...lines.map(q => width(FB, q[1])));
+  const bw = Math.max(width(FH, head), 14 + lw + 14 + vw) + 2 * PAD, bh = (lines.length + 1) * RH + 2 * PAD - 6;
+  let bx = x + 12; if (bx + bw > W - R) bx = Math.max(0, x - 12 - bw);
+  if (pw < 500) bx = x < L + pw / 2 ? W - R - bw : L;   // on a phone: the side away from the finger
+  const by = Math.max(0, Math.min(T + 4, H - bh - 1));
+  rr(ctx, bx, by, bw, bh, 10);
+  ctx.fillStyle = C.tip; ctx.fill(); ctx.strokeStyle = C.tipline; ctx.lineWidth = 1; ctx.stroke();
+  ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  ctx.font = FH; ctx.fillStyle = C.strong; ctx.fillText(head, bx + PAD, by + PAD + 6);
+  lines.forEach(([label, val, col], k) => {
+    const y = by + PAD + 6 + (k + 1) * RH;
+    if (col) { ctx.beginPath(); ctx.arc(bx + PAD + 4, y, 4, 0, 7); ctx.fillStyle = col; ctx.fill(); }
+    ctx.font = F; ctx.textAlign = "left"; ctx.fillStyle = C.text; ctx.fillText(label, bx + PAD + 14, y);
+    ctx.font = FB; ctx.textAlign = "right"; ctx.fillStyle = C.strong; ctx.fillText(val, bx + bw - PAD, y);
+  });
+}
+
+function redraw() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(() => { drawQueued = false; CHARTS.forEach(draw); });
+}
+
+let hoverTimer = null, dragX = 0;
+function attachHover(el) {
+  const move = e => {
+    const c = CHARTS.find(c => c.el === el); if (!c) return;
+    const rect = el.getBoundingClientRect();
+    hoverT = c.t0 + (e.clientX - rect.left - L) / (rect.width - L - R) * (c.t1 - c.t0);
+    if (dragT) dragT[1] = hoverT = Math.max(c.t0, Math.min(c.t1, hoverT));
+    clearTimeout(hoverTimer);
+    if (e.pointerType === "touch") hoverTimer = setTimeout(() => { hoverT = null; redraw(); }, 5000);
+    redraw();
+  };
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerdown", e => {
+    move(e);
+    if (e.pointerType !== "mouse" || e.button !== 0 || hoverT == null) return;   // on touch dragging moves the tooltip
+    const c = CHARTS.find(c => c.el === el), ts = Math.max(c.t0, Math.min(c.t1, hoverT));
+    dragT = [ts, ts]; dragX = e.clientX; el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointerup", e => {
+    const d = dragT; dragT = null;
+    if (d && Math.abs(e.clientX - dragX) > 6) setAbs(Math.min(...d), Math.max(...d)); else redraw();
+  });
+  el.addEventListener("pointercancel", () => { dragT = null; redraw(); });
+  el.addEventListener("dblclick", zoomOut);
+  // On touch, pointerleave fires right after the finger lifts: keep the tooltip (it times out instead).
+  el.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") { hoverT = null; redraw(); } });
+  el.addEventListener("keydown", e => {
+    const c = CHARTS.find(c => c.el === el); if (!c || !c.rows.length) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const stepS = (c.t1 - c.t0) / 60;
+    hoverT = Math.max(c.t0, Math.min(c.t1, (hoverT == null ? c.t1 : hoverT) + (e.key === "ArrowLeft" ? -stepS : stepS)));
+    redraw();
+  });
+  el.addEventListener("blur", () => { hoverT = null; redraw(); });
+}
+["chPower", "chSoc", "chGrid"].forEach(id => attachHover($(id)));
+document.addEventListener("pointerdown", e => { if (hoverT != null && e.target.tagName !== "CANVAS") { hoverT = null; redraw(); } });
+
+function outageIntervals(now) {
+  const ev = (EVENTS && EVENTS.events) || [];
+  const out = []; let offStart = null;
+  ev.forEach(([ts, on], k) => {
+    const s = ts / 1000;
+    if (!on) offStart = s;
+    else { if (offStart != null || k === 0) out.push([offStart != null ? offStart : -Infinity, s]); offStart = null; }
+  });
+  if (EVENTS && EVENTS.gridOn === false) out.push([offStart != null ? offStart : (EVENTS.gridSince ? EVENTS.gridSince / 1000 : -Infinity), now]);
+  return out;
+}
+
+function dataHoles(rows) {
+  const out = [];
+  for (let k = 1; k < rows.length; k++) if (rows[k][0] - rows[k - 1][0] > NODATA_S) out.push([rows[k - 1][0], rows[k][0]]);
+  return out;
+}
+
+function renderOutages() {
+  if (!EVENTS) return;
+  const D = histData(), holes = D ? D.holes || dataHoles(D.rows) : [];
+  const now = nowMs() / 1000, [t0, t1] = viewBounds();
+  const list = outageIntervals(now).filter(([a, b]) => b > t0 && a < t1).reverse().slice(0, 300);
+  $("outages").innerHTML = list.length ? list.map(([a, b]) => {
+    const ongoing = EVENTS.gridOn === false && b === now;
+    const from = isFinite(a) ? dayHm(a) : "?";
+    const to = ongoing ? t("now") : hm(b);
+    const dur = isFinite(a) ? fmtDur((b - a) / 3600) : "";
+    // if monitoring was off inside this outage, its real end/start is unknown
+    const unsure = holes.some(([ha, hb]) => hb > a && ha < b);
+    return `<li><span>${from} – ${to}${unsure ? ' <span class="d">' + t("unsure") + "</span>" : ""}</span><span class="d">${unsure ? "≤ " : ""}${dur}</span></li>`;
+  }).join("") : `<li class="empty">${t("noOutages")}</li>`;
+}
+
+const histData = () => !needsLong() ? HIST : LONG && LONG.key === viewKey() ? LONG.data : null;
+function renderHistory() {
+  const D = histData();
+  $("histMsg").textContent = D || !HIST ? "" : t("loading");
+  if (!D) { renderOutages(); return; }
+  const now = nowMs() / 1000, [t0, t1] = viewBounds();
+  const ix = k => D.keys.indexOf(k);
+  const rows = D.rows.filter(r => r[0] >= t0 && r[0] <= t1);
+  const shade = outageIntervals(now).map(([a, b]) => [Math.max(a, t0), Math.min(b, t1)]).filter(([a, b]) => b > a);
+
+  // Time-weighted: each row is the average over the preceding ~30 s, so energy = P·dt and
+  // average power = energy / covered time. Unmeasured (Bypass) and missing periods are excluded.
+  const iL = ix("must_load_power_watts"), iM = ix("must_load_power_max_watts"), iP = ix("must_pv_power_watts");
+  let wh = 0, pvWh = 0, covS = 0, pvS = 0, peak = null;
+  if (D.stats) ({ loadWh: wh, loadS: covS, pvWh, pvS, peakW: peak } = D.stats);   // computed by the server from raw rows
+  else for (let k = 1; k < rows.length; k++) {
+    const r = rows[k], dt = r[0] - rows[k - 1][0];
+    const pk = num(r[iM]) ? r[iM] : r[iL];
+    if (num(pk) && (peak == null || pk > peak)) peak = pk;
+    if (dt > GAP_S) continue;
+    if (num(r[iL])) { wh += r[iL] * dt / 3600; covS += dt; }
+    if (iP >= 0 && num(r[iP])) { pvWh += r[iP] * dt / 3600; pvS += dt; }
+  }
+  const holes = D.holes || dataHoles(rows);
+  const overlap = (a, b) => holes.reduce((s, [ha, hb]) => s + Math.max(0, Math.min(b, hb) - Math.max(a, ha)), 0);
+  const offS = shade.reduce((s, [a, b]) => s + (b - a) - overlap(a, b), 0);
+  // Share of time without grid, over the part of the period we know about: from the first history row
+  // (if the app started later than the period begins), excluding monitoring holes.
+  const first = D.first != null ? D.first : D.rows.length ? D.rows[0][0] : t1, tk = Math.max(t0, first);
+  const knownS = (t1 - tk) - overlap(tk, t1);
+  const offK = shade.reduce((s, [a, b]) => { const x = Math.max(a, tk); return b > x ? s + (b - x) - overlap(x, b) : s; }, 0);
+  const pct = knownS > 60 ? Math.min(100, offK / knownS * 100) : null;
+  const pctTxt = pct == null ? "" : (pct > 0 && pct < 1 ? "<1" : String(Math.round(pct)));
+  const offSub = pct == null ? "" : knownS < RANGE_H * 3600 * 0.95 ? t("offPctOf", pctTxt, fmtDur(knownS / 3600)) : t("offPct", pctTxt);
+  const covNote = covS && covS < RANGE_H * 3600 * 0.95 ? t("measured", fmtDur(covS / 3600)) : "";
+  const stats = [
+    [t("sAvgLoad"), covS ? Math.round(wh / (covS / 3600)) + " W" : "–", covNote],
+    [t("sPeak"), peak != null ? Math.round(peak) + " W" : "–", ""],
+    [t("sUsed"), covS ? (wh / 1000).toFixed(2) + " kWh" : "–", covNote],
+    ["PV", pvS && pvWh > 0 ? (pvWh / 1000).toFixed(2) + " kWh" : "–", ""],
+    [t("sOutages"), String(shade.length), ""],
+    [t("sOff"), offS ? fmtDur(offS / 3600) : "0 " + t("min"), offSub],
+  ];
+  $("stats").innerHTML = stats.map(([k, v, s]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  const iUnm = ix("must_load_power_unmeasured");
+  const crows = rows, gap = GAP_S + (D.step || 0);
+  $("lgVolt").hidden = RANGE_H > 24;
+  // series labels are i18n keys, translated when drawn
+  CHARTS = [
+    { el: $("chPower"), rows: crows, gap, t0, t1, holes, opt: { zero: true, minSpan: 100, robust: true, shade }, series: [
+      { i: iM, color: "load", alpha: 0.6, label: "peak", unit: "W", scale: false, hidden: true, extra: true },   // drawn as the band of the load
+      { i: iP, color: "pv", label: "PV", unit: "W", ord: 3, skipZero: 5 },
+      { i: ix("must_grid_import_watts"), color: "gridV", label: "fromGrid", unit: "W", ord: 4, width: 1.2, fill: 0.12, skipZero: 5 },
+      { i: ix("must_battery_charge_power_watts"), color: "bat", label: "batteryCharge", short: "batteryShort", unit: "W", ord: 2, fill: 0.28, both: true, skipZero: 5 },
+      { i: ix("must_battery_charge_current_amps"), color: "bat", label: "batteryCurrent", unit: "A", dec: 1, hidden: true, extra: true },
+      { i: iL, maxI: iM, color: "load", fill: 0.22, label: "load", unit: "W", ord: 1, width: 1.8, naLabel: "unmeasuredTip", naFlag: iUnm },
+    ] },
+    { el: $("chSoc"), rows: crows, gap, t0, t1, holes, opt: { min: 0, max: 100, shade }, series: [
+      { i: ix("must_battery_soc_estimate_percent"), color: "dim", alpha: 0.85, label: "byVoltage", unit: "%", ord: 2, width: 1, dash: [4, 3], hidden: RANGE_H > 24 },
+      { i: ix("must_battery_soc_energy_percent"), color: "ok", fill: 0.28, label: "byEnergy", unit: "%", ord: 1, minmax: 2 },
+      { i: ix("must_battery_voltage_volts"), color: "ok", label: "voltage", unit: "V", dec: 1, hidden: true },
+    ] },
+    { el: $("chGrid"), rows: crows, gap, t0, t1, holes, opt: { zero: true, minSpan: 50, shade }, series: [
+      { i: ix("must_grid_voltage_volts"), color: "gridV", label: "grid", unit: "V", minmax: 8, skipBelow: RANGE_H > 24 ? 150 : 0 }   // averages around an outage would look like voltage dips,
+    ] },
+  ];
+  redraw();
+  renderOutages();
+}
+
+// Raw rows are incremental: after the first load only rows newer than the last one are fetched.
+async function loadHistory() {
+  if (locked(true)) return;
+  try {
+    const last = HIST && HIST.rows.length ? HIST.rows[HIST.rows.length - 1][0] : 0;
+    const from = nowMs() / 1000 - RAW_H * 3600 - 300;
+    const [h, e] = await Promise.all([fetchJson("/api/history?since=" + Math.max(last, Math.floor(from)), { timeout: last ? 10000 : 30000 }), fetchJson("/api/events")]);
+    if (!HIST || !last || h.keys.join() !== HIST.keys.join()) HIST = h;
+    else {
+      HIST.rows.push(...h.rows);
+      const k = HIST.rows.findIndex(r => r[0] >= from);
+      if (k > 0) HIST.rows.splice(0, k);
+    }
+    EVENTS = e;
+    if (h.retentionSeconds) {
+      const r = h.retentionSeconds / 3600;
+      if (r !== RETENTION_H) { RETENTION_H = r; if (!ABS && RANGE_H > r) setRange(r); else renderRangeTabs(); }
+    }
+    renderHistory();
+    if (needsLong()) await loadLong();
+  } catch (e) {
+    $("histMsg").textContent = t("histErr", e.message);
+  }
+}
+let longLoading = "";
+async function loadLong() {   // about 1000 points; a past period never changes, a current one is refreshed every 5 minutes
+  const key = viewKey(), abs = ABS, h = RANGE_H;
+  if (longLoading === key || (LONG && LONG.key === key && (abs || Date.now() - LONG.at < 300000))) return;
+  longLoading = key;
+  try {
+    const step = h <= RAW_H ? 1 : Math.max(60, Math.round(h * 3600 / 1000 / 60) * 60), [from, to] = viewBounds();
+    const data = await fetchJson("/api/history?step=" + step + "&since=" + Math.floor(from) + (abs ? "&until=" + to : ""), { timeout: 30000 });
+    if (viewKey() !== key) return;
+    LONG = { key, at: Date.now(), data };
+    renderHistory();
+  } catch (e) {
+    if (viewKey() === key) $("histMsg").textContent = t("histErr", e.message);
+  } finally { if (longLoading === key) longLoading = ""; }
+}
+window.addEventListener("resize", redraw);
+
+// ---------- settings ----------
+let SETTINGS = null;
+function say(id, text, cls) { $(id).textContent = text; $(id).className = "msg " + (cls || ""); }
+async function busy(btn, fn) {
+  if (btn.disabled) return;
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = label + "…";
+  try { await fn(); } finally { btn.disabled = false; btn.textContent = label; }
+}
+function applySettings(s) {
+  SETTINGS = s;
+  $("tgChat").value = s.chatId || "";
+  $("tgEnabled").checked = !!s.enabled;
+  $("invAlert").checked = s.inverterOfflineAlert !== false;
+  $("faultAlert").checked = s.faultAlert !== false;
+  $("lowAlert").checked = !!s.batteryLowAlert; $("lowPct").value = s.batteryLowPercent; $("critPct").value = s.batteryCriticalPercent;
+  $("floatAlert").checked = !!s.floatAlert; $("floatHours").value = s.floatAlertHours;
+  $("phoneAlert").checked = !!s.phoneLowAlert;
+  $("phonePct").value = s.phoneLowPercent || 10;
+  alertBoxes();
+  $("tgLang").value = s.tgLang || "uk";
+  $("tgToken").value = "";
+  $("tgToken").placeholder = s.tokenSet ? t("tokenSaved", s.tokenHint) : "123456789:AA…";
+  $("batSign").value = String(s.batterySign || 0);
+  $("batWh").value = s.batteryWh || "";
+  $("batFullV").value = s.batteryFullVolts != null ? (+s.batteryFullVolts).toFixed(1) : "";
+  $("batHint").textContent = s.batterySignLearned ? t("signLearned", t(s.batterySignLearned > 0 ? "plus" : "minus")) : t("signDefault");
+  $("reinstallHint").textContent = s.tokenSet ? "" : t("reinstallHint");
+  $("backupHint").textContent = t("backupHint", s.backupDir) + " " + (s.backupError ? t("backupErr", s.backupError) : s.backupLast ? t("backupLast", dayHm(s.backupLast / 1000)) : t("backupNone"));
+  if (s.lastError) say("tgMsg", t("tgLastErr", s.lastError), "err");
+  else if (s.lastSent) say("tgMsg", t("tgLastSent", dayHm(s.lastSent / 1000)), "ok");
+}
+function alertBoxes() {   // details only for alerts that are on
+  for (const [c, b] of [["lowAlert", "lowBox"], ["floatAlert", "floatBox"], ["phoneAlert", "phoneBox"]]) $(b).hidden = !$(c).checked;
+}
+for (const id of ["lowAlert", "floatAlert", "phoneAlert"]) $(id).addEventListener("change", alertBoxes);
+async function loadSettings() {
+  if (locked()) return;
+  try {
+    const s = await fetchJson("/api/settings");
+    applySettings(s);
+  } catch {}
+}
+$("btnSave").onclick = e => busy(e.target, async () => {
+  const pct = +$("phonePct").value.trim();
+  if (!(pct >= 1 && pct <= 90)) return say("tgMsg", t("pctErr"), "err");
+  const low = +$("lowPct").value.trim(), crit = +$("critPct").value.trim(), hours = +$("floatHours").value.trim();
+  if (!(crit >= 1 && low <= 90 && crit < low)) return say("tgMsg", t("lowErr"), "err");
+  if (!(hours >= 1 && hours <= 48)) return say("tgMsg", t("hoursErr"), "err");
+  try {
+    applySettings(await post("/api/settings", {
+      token: $("tgToken").value, chatId: $("tgChat").value, enabled: $("tgEnabled").checked ? "1" : "0", tgLang: $("tgLang").value,
+      batteryLowAlert: $("lowAlert").checked ? "1" : "0", batteryLowPercent: String(low), batteryCriticalPercent: String(crit),
+      floatAlert: $("floatAlert").checked ? "1" : "0", floatAlertHours: String(hours),
+      faultAlert: $("faultAlert").checked ? "1" : "0", inverterOfflineAlert: $("invAlert").checked ? "1" : "0", phoneLowAlert: $("phoneAlert").checked ? "1" : "0", phoneLowPercent: String(pct),
+    }));
+    say("tgMsg", t("saved"), "ok");
+  } catch (e) { say("tgMsg", e.message, "err"); }
+});
+$("btnBatSave").onclick = e => busy(e.target, async () => {
+  const wh = +$("batWh").value.trim(), fv = +$("batFullV").value.trim().replace(",", ".");
+  if (!(wh >= 100 && wh <= 100000)) return say("batMsg", t("whErr"), "err");
+  if (!(fv >= 10 && fv <= 70)) return say("batMsg", t("fvErr"), "err");
+  try {
+    applySettings(await post("/api/settings", { batteryWh: String(wh), batteryFullVolts: String(fv), batterySign: $("batSign").value }));
+    say("batMsg", t("saved"), "ok"); refresh();
+  } catch (e) { say("batMsg", e.message, "err"); }
+});
+$("btnSocReset").onclick = e => busy(e.target, async () => {
+  if (!confirm(t("resetConfirm"))) return;
+  try { await post("/api/settings", { socReset: "1" }); say("batMsg", t("resetDone"), "ok"); setTimeout(refresh, 6000); }
+  catch (e) { say("batMsg", e.message, "err"); }
+});
+$("btnTest").onclick = e => busy(e.target, async () => {
+  say("tgMsg", t("sending"));
+  try { await post("/api/telegram/test", { token: $("tgToken").value, chatId: $("tgChat").value }); say("tgMsg", t("sent"), "ok"); }
+  catch (e) { say("tgMsg", e.message, "err"); }
+});
+$("btnDetect").onclick = e => busy(e.target, async () => {
+  say("tgMsg", t("searching")); $("chatPick").innerHTML = "";
+  try {
+    const { chats } = await post("/api/telegram/detect", { token: $("tgToken").value });
+    if (!chats.length) return say("tgMsg", t("notFound"), "err");
+    if (chats.length === 1) { $("tgChat").value = chats[0].id; return say("tgMsg", t("found", chats[0].title || chats[0].id), "ok"); }
+    say("tgMsg", t("pickChat"));
+    for (const c of chats) {
+      const b = document.createElement("button");
+      b.textContent = c.title || c.id;
+      b.onclick = () => { $("tgChat").value = c.id; $("chatPick").innerHTML = ""; say("tgMsg", t("picked"), "ok"); };
+      $("chatPick").appendChild(b);
+    }
+  } catch (e) { say("tgMsg", e.message, "err"); }
+});
+$("btnRestore").onclick = () => $("restoreFile").click();
+$("restoreFile").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f || !confirm(t("restoreConfirm", f.name))) return;
+  say("bakMsg", t("restoring"));
+  try {
+    const r = await fetchJson("/api/restore?lang=" + LANG, {
+      method: "POST", headers: { "X-Must-Monitor": "1", "Content-Type": "application/json; charset=utf-8" }, body: await f.text(),
+    });
+    say("bakMsg", t("restored", r.rows || 0, r.events || 0), "ok");
+    HIST = LONG = null;
+    loadSettings(); loadHistory(); refresh();
+  } catch (err) { say("bakMsg", err.message, "err"); }
+};
+$("langBtn").onclick = () => setLang(LANG === "uk" ? "en" : "uk");
+
+// ---------- themes ----------
+// Palettes are CSS (body.t-<name>); this adds the moving parts. Charts read their colours from CSS variables.
+const THEMES = {
+  off: {},
+  light: { meta: "#eaeef6" },
+  xmas: { title: "🎄", fx: "snow", garland: true, msg: "xmasMsg", music: "jingle", icon: "🔔",
+          flyer: '<span>🦌</span><span>🦌</span><span>🦌</span><span class="santa">🎅</span><span>🛷</span>',
+          walkers: ["🐧", "🐧", "🐧", "🐧"], corner: "🎁⛄" },
+  halloween: { title: "🎃", fx: "leaves", garland: true, spider: true, msg: "halloweenMsg", music: "toccata", icon: "🎹",
+               flyer: "<span>🦇</span><span>🦇</span><span>🦇</span>", walkers: ["🎃", "👻", "🎃", "🐈‍⬛"], corner: "🕸️🍬" },
+  kawaii: { title: "🎀", fx: "hearts", msg: "kawaiiMsg", music: "twinkle", icon: "🎵", meta: "#fff0f6",
+            flyer: "<span>🦋</span>", walkers: ["🐱", "🐰", "🐥", "🐱"], corner: "🌸🍓" },
+  portal: { title: "🧪", fx: "bubbles", msg: "portalMsg", music: "space", icon: "🛸",
+            flyer: "<span>🛸</span>", walkers: ["👽", "🤖", "👽"], corner: '<span class="portal-ring"></span>' },
+};
+const FX = {
+  snow:    { per: 9000,  max: 110, dir: 1 },
+  leaves:  { per: 45000, max: 22,  dir: 1,  emoji: ["🍂", "🍁", "🍂", "🦇"], size: [14, 24], spin: true },
+  hearts:  { per: 40000, max: 24,  dir: -1, emoji: ["💗", "🌸", "💖", "✨"], size: [12, 22] },
+  bubbles: { per: 26000, max: 40,  dir: -1, bubble: true },
+};
+const TH = { name: null, raf: 0, parts: [], W: 0, H: 0, stop: null, sprites: {} };
+const inSeason = (d, m1, d1, m2, d2) => { const k = d.getMonth() * 100 + d.getDate(), a = m1 * 100 + d1, b = m2 * 100 + d2; return a <= b ? k >= a && k <= b : k >= a || k <= b; };
+const reducedMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Effects level, per device. navigator.deviceMemory is not available over plain HTTP, so weak devices are recognised by
+// an old embedded browser or few cores.
+function fxLevel() {
+  const v = store.get("fx");
+  if (["glass", "light", "solid"].includes(v)) return v;
+  if (window.matchMedia && matchMedia("(prefers-reduced-transparency: reduce)").matches) return "solid";
+  const ua = navigator.userAgent, chrome = +(ua.match(/Chrome\/(\d+)/) || [])[1] || 999;
+  return /QtWebEngine/.test(ua) || chrome < 100 || (navigator.hardwareConcurrency || 4) < 4 ? "light" : "glass";
+}
+function applyFx() {
+  const v = fxLevel();
+  document.body.classList.toggle("glass", v === "glass");
+  document.body.classList.toggle("no-glass", v === "solid");
+  $("fxSel").value = store.get("fx") || "auto";
+}
+function themeName() {
+  let v = store.get("theme") || "off";
+  if (v === "auto") {
+    const d = new Date(nowMs());
+    v = inSeason(d, 11, 15, 0, 15) ? "xmas" : inSeason(d, 9, 24, 10, 1) ? "halloween" : "off";
+  }
+  return THEMES[v] ? v : "off";
+}
+function applyTheme() {
+  $("themeSel").value = store.get("theme") || "off";
+  const name = themeName();
+  if (name === TH.name) return;
+  if (TH.stop) TH.stop();
+  cancelAnimationFrame(TH.raf); TH.raf = 0;
+  TH.name = name;
+  const calm = reducedMotion() || fxLevel() === "light", th = Object.assign({}, THEMES[name]);
+  if (calm) th.fx = th.flyer = th.walkers = th.spider = null;
+  const fancy = !!th.flyer;
+  document.body.className = document.body.className.replace(/\bt-\S+|\bfancy\b/g, "").trim() + " t-" + name + (fancy ? " fancy" : "");
+  document.querySelector('meta[name="theme-color"]').content = th.meta || "#0b0e14";
+  $("titleDeco").textContent = th.title ? th.title + " " : "";
+  $("garland").hidden = !th.garland;
+  if (th.garland) $("garland").innerHTML = "<i></i>".repeat(Math.max(12, Math.round(innerWidth / 26)));
+  $("spider").hidden = !th.spider;
+  $("flyer").hidden = !th.flyer; $("flyer").innerHTML = th.flyer || "";
+  $("walkers").hidden = !th.walkers;
+  $("walkers").innerHTML = (th.walkers || []).map(e => `<span><b>${e}</b></span>`).join("") + (th.corner ? `<span class="corner">${th.corner}</span>` : "");
+  $("themeMsg").hidden = !th.msg; $("themeMsg").textContent = th.msg ? t(th.msg) : "";
+  $("musicBtn").hidden = !th.music; $("musicBtn").textContent = th.icon || "";
+  $("fx").hidden = !th.fx;
+  if (th.fx) startFx(FX[th.fx]);
+  CHART_COLORS = null; redraw();
+}
+function sprite(e, px) {   // emoji pre-rendered once: drawing text every frame is slow on old phones
+  const k = e + px;
+  if (!TH.sprites[k]) {
+    const c = document.createElement("canvas"), d = Math.min(2, window.devicePixelRatio || 1);
+    c.width = c.height = Math.ceil(px * 1.4 * d);
+    const x = c.getContext("2d"); x.scale(d, d); x.font = px + "px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText(e, px * 0.7, px * 0.75);
+    TH.sprites[k] = c;
+  }
+  return TH.sprites[k];
+}
+function fxResize(cfg) {
+  const c = $("fx"), d = Math.min(2, window.devicePixelRatio || 1);
+  TH.W = innerWidth; TH.H = innerHeight;
+  c.width = TH.W * d; c.height = TH.H * d;
+  c.getContext("2d").setTransform(d, 0, 0, d, 0, 0);
+  const n = Math.round(Math.min(cfg.max, Math.max(cfg.emoji ? 6 : 25, TH.W * TH.H / cfg.per)));
+  while (TH.parts.length < n) TH.parts.push(particle(cfg, true));
+  TH.parts.length = n;
+}
+function particle(cfg, anywhere) {
+  const p = { x: Math.random() * TH.W, r: 0.8 + Math.random() * 2.6, vy: 0.35 + Math.random() * 0.9, vx: (Math.random() - 0.5) * 0.3,
+              ph: Math.random() * 6.3, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.04 };
+  p.y = anywhere ? Math.random() * TH.H : cfg.dir > 0 ? -20 : TH.H + 20;
+  if (cfg.emoji) { p.e = cfg.emoji[Math.floor(Math.random() * cfg.emoji.length)]; p.px = Math.round(cfg.size[0] + Math.random() * (cfg.size[1] - cfg.size[0])); }
+  if (cfg.bubble) p.r = 2 + Math.random() * 6;
+  return p;
+}
+function startFx(cfg) {
+  TH.parts = [];
+  fxResize(cfg);
+  TH.cfg = cfg;
+  const ctx = $("fx").getContext("2d");
+  let last = performance.now();
+  const tick = now => {
+    const k = Math.min(50, now - last) / 16.7; last = now;
+    ctx.clearRect(0, 0, TH.W, TH.H);
+    for (const p of TH.parts) {
+      p.ph += 0.02 * k; p.rot += p.vr * k;
+      p.y += cfg.dir * p.vy * (cfg.emoji ? 0.8 : 0.6 + p.r / 3) * k;
+      p.x += (p.vx + Math.sin(p.ph) * (cfg.emoji ? 0.6 : 0.35)) * k;
+      if (cfg.dir > 0 ? p.y > TH.H + 24 : p.y < -24) Object.assign(p, particle(cfg, false));
+      if (p.x < -24) p.x = TH.W + 20; else if (p.x > TH.W + 24) p.x = -20;
+      if (cfg.emoji) {
+        const s = sprite(p.e, p.px), w = p.px * 1.4;
+        ctx.globalAlpha = cfg.dir < 0 ? Math.max(0, Math.min(0.85, p.y / TH.H * 1.4)) : 0.8;   // rising things fade out near the top
+        if (cfg.spin) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.drawImage(s, -w / 2, -w / 2, w, w); ctx.restore(); }
+        else ctx.drawImage(s, p.x - w / 2, p.y - w / 2, w, w);
+      } else if (cfg.bubble) {
+        ctx.globalAlpha = Math.max(0, Math.min(0.7, p.y / TH.H * 1.2));
+        ctx.strokeStyle = "#97ce4c"; ctx.lineWidth = 1.2; ctx.fillStyle = "rgba(151,206,76,.15)";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.globalAlpha = 0.35 + p.r / 6; ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+      }
+    }
+    TH.raf = requestAnimationFrame(tick);
+  };
+  TH.raf = requestAnimationFrame(tick);
+}
+window.addEventListener("resize", () => { if (TH.raf && TH.cfg) fxResize(TH.cfg); });
+
+// Tunes are synthesized; all melodies are public domain:
+// Jingle Bells (J. Pierpont, 1857), Toccata and Fugue in D minor (J. S. Bach), Twinkle Twinkle Little Star (trad.).
+// "NOTE/beats", R = rest.
+const TUNES = {
+  jingle: { beat: 0.23, voice: "jingle", notes:
+    "E5/1 E5/1 E5/2 E5/1 E5/1 E5/2 E5/1 G5/1 C5/1.5 D5/.5 E5/4 F5/1 F5/1 F5/1.5 F5/.5 F5/1 E5/1 E5/1 E5/.5 E5/.5 E5/1 D5/1 D5/1 E5/1 D5/2 G5/2 " +
+    "E5/1 E5/1 E5/2 E5/1 E5/1 E5/2 E5/1 G5/1 C5/1.5 D5/.5 E5/4 F5/1 F5/1 F5/1.5 F5/.5 F5/1 E5/1 E5/1 E5/.5 E5/.5 G5/1 G5/1 F5/1 D5/1 C5/4" },
+  toccata: { beat: 0.5, voice: "organ", notes:
+    "A4/.25 G4/.25 A4/3 R/.5 G4/.25 F4/.25 E4/.25 D4/.25 C#4/1 D4/3 R/1 " +
+    "A3/.25 G3/.25 A3/3 R/.5 E3/.5 F3/.5 C#3/.5 D3/4" },
+  twinkle: { beat: 0.38, voice: "box", notes:
+    "C5/1 C5/1 G5/1 G5/1 A5/1 A5/1 G5/2 F5/1 F5/1 E5/1 E5/1 D5/1 D5/1 C5/2 " +
+    "G5/1 G5/1 F5/1 F5/1 E5/1 E5/1 D5/2 G5/1 G5/1 F5/1 F5/1 E5/1 E5/1 D5/2 " +
+    "C5/1 C5/1 G5/1 G5/1 A5/1 A5/1 G5/2 F5/1 F5/1 E5/1 E5/1 D5/1 D5/1 C5/2" },
+  space: { beat: 0.3, voice: "theremin", notes:   // an original wobbly sci-fi line
+    "C5/2 G5/1 E5/1 A5/3 G5/1 D#5/2 C5/2 G4/4 R/1 C5/1 D#5/1 G5/1 A#5/1 C6/3 A#5/1 G5/2 D#5/2 C5/4" },
+};
+const midi = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return m ? 12 * (+m[3] + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0) : null; };
+const hz = n => 440 * Math.pow(2, (midi(n) - 69) / 12);
+function playTune(name) {
+  if (TH.stop) { TH.stop(); return; }
+  const tune = TUNES[name], AC = window.AudioContext || window.webkitAudioContext;
+  if (!tune || !AC) return;
+  const ac = new AC(), master = ac.createGain();
+  master.gain.value = tune.voice === "organ" ? 0.11 : 0.16;
+  master.connect(ac.destination);
+  const env = (g, t0, peak, a, end) => { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, end); };
+  const osc = (type, f, t0, t1, dest) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(dest); o.start(t0); o.stop(t1); return o; };
+  let theremin = null;
+  if (tune.voice === "theremin") {
+    const g = ac.createGain(), lfo = ac.createOscillator(), depth = ac.createGain();
+    theremin = ac.createOscillator(); theremin.type = "sine";
+    lfo.frequency.value = 6; depth.gain.value = 9; lfo.connect(depth); depth.connect(theremin.frequency);
+    theremin.connect(g); g.connect(master); g.gain.value = 0.9;
+    theremin.start(); lfo.start();
+  }
+  const note = (f, t0, d) => {
+    if (tune.voice === "theremin") { theremin.frequency.setTargetAtTime(f, t0, 0.06); return; }
+    const g = ac.createGain(); g.connect(master);
+    if (tune.voice === "organ") {
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400; lp.connect(g);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(1, t0 + 0.02);
+      g.gain.setValueAtTime(1, t0 + d - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.15);
+      for (const [type, mul, vol] of [["sawtooth", 1, 0.35], ["square", 0.5, 0.25], ["sine", 2, 0.3], ["sine", 1.5, 0.12]]) {
+        const v = ac.createGain(); v.gain.value = vol; v.connect(lp); osc(type, f * mul, t0, t0 + d + 0.2, v);
+      }
+    } else if (tune.voice === "box") {   // music box
+      env(g, t0, 1, 0.005, t0 + 1.2);
+      for (const [mul, vol] of [[1, 1], [2, 0.3], [4.2, 0.1]]) { const v = ac.createGain(); v.gain.value = vol; v.connect(g); osc("sine", f * mul, t0, t0 + 1.3, v); }
+    } else {
+      env(g, t0, 1, 0.012, t0 + Math.max(0.12, Math.min(d * 0.95, 0.7)));
+      for (const [type, mul, vol] of [["triangle", 1, 1], ["sine", 2, 0.25], ["sine", 3, 0.08]]) { const v = ac.createGain(); v.gain.value = vol; v.connect(g); osc(type, f * mul, t0, t0 + d + 0.05, v); }
+    }
+  };
+  let t = ac.currentTime + 0.08;
+  const start = t;
+  for (const tok of tune.notes.split(" ")) {
+    const [n, b] = tok.split("/"), d = parseFloat(b) * tune.beat;
+    if (n !== "R") note(hz(n), t, d);
+    t += d;
+  }
+  if (tune.voice === "jingle") {   // sleigh bells on every beat
+    const noise = ac.createBuffer(1, ac.sampleRate * 0.15, ac.sampleRate), nd = noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / nd.length, 3);
+    for (let b = start; b < t; b += tune.beat) {
+      const s = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = noise; hp.type = "highpass"; hp.frequency.value = 6500; g.gain.value = 0.35;
+      s.connect(hp); hp.connect(g); g.connect(master); s.start(b);
+    }
+  }
+  if (theremin) { master.gain.setValueAtTime(0.16, t - 0.2); master.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); }
+  $("musicBtn").classList.add("ring");
+  const stop = () => { if (TH.stop !== stop) return; TH.stop = null; $("musicBtn").classList.remove("ring"); ac.close(); };
+  TH.stop = stop;
+  setTimeout(stop, (t - ac.currentTime + (tune.voice === "box" ? 1.4 : 0.6)) * 1000);
+}
+$("musicBtn").onclick = () => { const th = THEMES[TH.name]; if (th && th.music) playTune(th.music); };
+// Saved on the server, so every browser gets the same theme (localStorage only makes it appear instantly).
+$("themeSel").onchange = async e => {
+  const v = e.target.value;
+  store.set("theme", v); applyTheme();
+  try { await post("/api/settings", { theme: v }); } catch (err) { alert(err.message); }
+};
+$("fxSel").onchange = e => { store.set("fx", e.target.value); applyFx(); TH.name = null; applyTheme(); };
+setInterval(applyTheme, 3600000);   // "auto" switches by date
+
+// ---------- inverter page ----------
+let INV = null, invLoadErr = "";
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tx = o => esc(o[LANG] || o.en);
+const onInv = () => location.hash === "#inverter";
+function renderFaultBadge(faults) {
+  const f = faults.filter(x => x.level !== "info");
+  $("navBadge").hidden = !f.length; $("navBadge").textContent = f.length;
+  const msg = f.length ? "⚠ " + (f[0].code ? t("faultCode", f[0].code) + ": " : "") + (f[0].text[LANG] || f[0].text.en) + (f.length > 1 ? t("faultMore", f.length - 1) : "") + "\u00a0›" : "";
+  if ($("faultMsg").textContent !== msg) $("faultMsg").textContent = msg;
+}
+function faultHtml(x) {
+  return `<div class="fault ${x.level}"><div class="fcode">${x.code || (x.level === "info" ? "i" : "!")}</div><div><div class="n">${tx(x.text)}</div><div class="h">${t("lvl_" + x.level)}${x.hint.en ? " · " + tx(x.hint) : ""}</div></div></div>`;
+}
+function renderInverter() {
+  if (!INV) { $("invErr").textContent = invLoadErr ? t("invErr", invLoadErr) : t("invLoading"); return; }
+  const real = INV.faults.filter(x => x.level !== "info"), info = INV.faults.filter(x => x.level === "info");
+  const list = !INV.online ? `<div class="empty">${t("faultsUnknown")}</div>`
+    : (real.length ? real.map(faultHtml).join("") : `<div class="fault none"><div class="fcode">✓</div><div class="n" style="align-self:center">${t("noFaults")}</div></div>`) + info.map(faultHtml).join("");
+  if ($("faultList").innerHTML !== list) $("faultList").innerHTML = list;   // announced by screen readers only when changed
+  $("faultLog").innerHTML = INV.journal.length ? INV.journal.map(e =>
+    `<li><span>${dayMon(new Date(e.start))} ${hm(e.start / 1000)} · ${e.fault.code ? t("faultCode", e.fault.code) + ": " : ""}${tx(e.fault.text)}</span><span class="d">${e.end ? e.end - e.start < 60000 ? "< 1 " + t("min") : fmtDur((e.end - e.start) / 3600000) : t("ongoing")}</span></li>`).join("")
+    : `<li class="empty">${t("noFaultLog")}</li>`;
+  const err = invLoadErr || INV.settingsError;
+  $("invErr").textContent = err ? t("invErr", err) : "";
+  $("invRead").textContent = INV.settingsRead ? t("invRead", dayHm(INV.settingsRead / 1000)) : "";
+  const n = x => (Number.isInteger(x) ? String(x) : x.toFixed(1)), nv = (x, u) => (u === "V" && x < 100 ? x.toFixed(1) : n(x));
+  $("invSetList").innerHTML = INV.settings.map(x => {
+    const val = x.option ? esc(x.option.name) : nv(x.value, x.unit) + " " + x.unit;
+    const def = !x.default ? "" : !x.changed ? t("isFactory") : t("factory", x.option ? esc(x.default.name) : x.default.map(d => nv(d, x.unit)).join(t("or")) + " " + x.unit);
+    const sub = [x.option ? tx(x.option.text) : "", x.guess ? t("guess") : ""].filter(Boolean).join(" · ");
+    return `<li><span class="p">${x.program || "–"}</span><div>${tx(x.text)}${sub ? `<div class="d">${sub}</div>` : ""}</div><div class="val${x.changed ? " ch" : ""}">${val}<small>${def}</small></div></li>`;
+  }).join("");
+}
+async function loadInverter() {
+  try { INV = await fetchJson("/api/inverter", { timeout: 15000 }); invLoadErr = ""; } catch (e) { invLoadErr = e.message; }
+  renderInverter();
+}
+// ---------- the computer itself ----------
+let SYS = null;
+function renderSystem() {
+  if (!SYS) return;
+  const s = SYS, gb = b => (b / 1e9 >= 100 ? Math.round(b / 1e9) : (b / 1e9).toFixed(1)) + "\u00a0" + t("gb");
+  const cell = (k, val, pct, warn, bad, sub) => `<div><div class="k">${t(k)}</div><div class="v">${val}</div>` +
+    `<div class="meter"><i style="width:${num(pct) ? Math.max(0, Math.min(100, pct)) : 0}%;background:var(--${pct >= bad ? "bad" : pct >= warn ? "warn" : "ok"})"></i></div><div class="s">${sub}</div></div>`;
+  const use = (k, u, warn, bad, sub) => cell(k, u ? Math.round(u.percent) + " %" : "–", u ? u.percent : null, warn, bad, u ? sub(u) : "");
+  const T = s.cpuTemp;
+  $("sysGrid").innerHTML =
+    cell("sysCpu", num(s.cpuPercent) ? Math.round(s.cpuPercent) + " %" : "–", s.cpuPercent, 80, 95, num(s.load) ? t("sysCores", s.cores, s.load.toFixed(2)) : "") +
+    cell("sysTemp", num(T) ? Math.round(T) + " °C" : "–", T, 80, 90, num(T) ? t(T >= 90 ? "sysHot" : T >= 80 ? "sysWarm" : "sysOk") : "") +
+    use("sysMem", s.memory, 85, 95, u => t("sysOf", gb(u.used), gb(u.total))) +
+    use("sysDisk", s.disk, 85, 95, u => t("sysFree", gb(u.used * (100 / Math.max(u.percent, 0.01) - 1))));
+  $("sysSub").textContent = [s.host, num(s.uptime) ? t("sysUp", fmtDur(s.uptime / 3600)) : "", "v" + s.version].filter(Boolean).join(" · ");
+}
+async function loadSystem() {
+  try { SYS = await fetchJson("/api/system"); $("sysErr").textContent = ""; } catch (e) { $("sysErr").textContent = t("sysErr", e.message); }
+  renderSystem();
+}
+setInterval(() => { if (!document.hidden && PAGE === "pageSet") loadSystem(); }, 5000);
+
+// ---------- access and pages ----------
+let AUTH = { enabled: false, scope: "settings", loggedIn: false };
+const onSet = () => location.hash === "#settings";
+// locked(): settings need a login; locked(true): even viewing does
+function locked(view) { return AUTH.enabled && !AUTH.loggedIn && (!view || AUTH.scope === "all"); }
+let authLoading = null;
+function loadAuth() {
+  return authLoading = authLoading || (async () => {
+    const was = JSON.stringify(AUTH);
+    try { AUTH = await fetchJson("/api/auth"); } catch { /* try again with the next request */ }
+    authLoading = null;
+    renderAccess();
+    if (JSON.stringify(AUTH) !== was) route();
+  })();
+}
+function renderAccess() {
+  const on = AUTH.enabled;
+  $("accHint").textContent = t(on ? "accHintOn" : "accHintOff");
+  $("accCurBox").hidden = $("btnLogout").hidden = $("btnAccOff").hidden = !on;
+  $("accNewLbl").textContent = t(on ? "accNewOn" : "accNewOff");
+  $("btnAcc").textContent = t(on ? "save" : "accSet");
+  $("loginHint").textContent = t(AUTH.broken ? "loginBroken" : AUTH.scope === "all" ? "loginAll" : "loginSet");
+}
+let PAGE = "";
+function route() {
+  const page = locked(!onSet()) ? "pageLogin" : onInv() ? "pageInv" : onSet() ? "pageSet" : "pageMain";
+  for (const id of ["pageMain", "pageInv", "pageSet", "pageLogin"]) $(id).hidden = id !== page;
+  $("navMain").toggleAttribute("aria-current", !onInv() && !onSet());
+  $("navInv").toggleAttribute("aria-current", onInv()); $("navSet").toggleAttribute("aria-current", onSet());
+  if (page !== PAGE) scrollTo(0, 0);
+  PAGE = page;
+  renderStatus();
+  if (page === "pageLogin") { $("loginPw").focus(); return; }
+  if (page === "pageInv") { renderInverter(); loadInverter(); }
+  if (page === "pageSet") { $("accScope").value = AUTH.scope; loadSettings(); loadSystem(); }
+  if (page === "pageMain") renderHistory();   // charts can't be sized while hidden
+}
+addEventListener("hashchange", route);
+$("loginForm").addEventListener("submit", e => {
+  e.preventDefault();
+  busy($("btnLogin"), async () => {
+    try {
+      await post("/api/auth/login", { password: $("loginPw").value });
+      $("loginPw").value = ""; say("loginMsg", "");
+      await loadAuth();
+      refresh().then(loadHistory);
+    } catch (err) { say("loginMsg", err.message, "err"); $("loginPw").select(); }
+  });
+});
+async function changeAccess(data, done) {
+  if (AUTH.enabled && !$("accCur").value) { say("accMsg", t("accNeedCur"), "err"); $("accCur").focus(); return; }
+  try {
+    await post("/api/auth/password", { current: $("accCur").value, ...data });
+    for (const id of ["accCur", "accNew", "accNew2"]) $(id).value = "";
+    await loadAuth();
+    say("accMsg", t(done), "ok");
+  } catch (err) { say("accMsg", err.message, "err"); }
+}
+$("accForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if ($("accNew").value !== $("accNew2").value) return say("accMsg", t("accMismatch"), "err");
+  busy($("btnAcc"), () => changeAccess({ new: $("accNew").value, scope: $("accScope").value }, "accDone")).then(renderAccess);
+});
+$("btnAccOff").onclick = e => { if (confirm(t("accOffQ"))) busy(e.target, () => changeAccess({ remove: "1" }, "accRemoved")); };
+$("btnLogout").onclick = async () => { try { await post("/api/auth/logout", {}); } catch {} LIVE = null; SETTINGS = null; say("accMsg", ""); await loadAuth(); };
+setInterval(() => { if (!document.hidden && PAGE === "pageInv") loadInverter(); }, 10000);
+
+// ---------- start; timers pause while the tab is hidden ----------
+applyStatic();
+applyFx();
+applyTheme();
+renderRangeTabs();
+loadAuth().then(() => { route(); return refresh(); }).then(loadHistory);   // history needs the server clock from the first refresh
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+setInterval(() => { if (!document.hidden) loadHistory(); }, 30000);
+setInterval(() => { if (!document.hidden) renderStatus(); }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); loadHistory(); } });
+</script>
+</body>
+</html>

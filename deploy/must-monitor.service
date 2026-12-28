@@ -1,0 +1,30 @@
+[Unit]
+Description=MUST inverter monitor
+Documentation=file:/usr/local/share/doc/must-monitor/README.md
+After=network.target time-sync.target
+StartLimitIntervalSec=0
+
+[Service]
+User=must-monitor
+# Extra options, e.g. MUST_MONITOR_ARGS="-port /dev/ttyUSB1 -listen :8090"
+Environment=MUST_MONITOR_ARGS=
+EnvironmentFile=-/etc/default/must-monitor
+ExecStart=/usr/local/bin/must-monitor $MUST_MONITOR_ARGS
+Restart=always
+RestartSec=5
+# data: /var/lib/must-monitor
+StateDirectory=must-monitor
+StateDirectoryMode=0700
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

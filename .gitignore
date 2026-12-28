@@ -1,0 +1,5 @@
+/must-monitor
+/dist/
+.DS_Store
+.idea/
+.claude/
