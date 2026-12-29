@@ -57,6 +57,8 @@ func (a *App) handler() http.Handler {
 	private("/api/settings", a.guard(a.settingsApi))
 	private("/api/telegram/test", a.guard(postOnly(a.telegramTest)))
 	private("/api/telegram/detect", a.guard(postOnly(a.telegramDetect)))
+	view("/api/plan", a.guard(func(w http.ResponseWriter, r *http.Request) { writeJson(w, a.plan.json()) }))
+	private("/api/plan/refresh", a.guard(postOnly(a.planRefresh)))
 	private("/api/system", a.guard(a.systemApi))
 	private("/api/backup", a.guard(a.backupApi))
 	private("/api/restore", a.guard(postOnly(a.restoreApi)))
@@ -164,6 +166,7 @@ func (a *App) settingsJson() map[string]any {
 		"inverterOfflineAlert": s.InverterOfflineAlert, "faultAlert": s.FaultAlert,
 		"batteryLowAlert": s.BatteryLowAlert, "batteryLowPercent": s.BatteryLowPercent, "batteryCriticalPercent": s.BatteryCriticalPercent,
 		"floatAlert": s.FloatAlert, "floatAlertHours": s.FloatAlertHours, "cpuHotAlert": s.CpuHotAlert,
+		"planChannel": s.PlanChannel, "planQueue": s.PlanQueue, "planAlert": s.PlanAlert, "planWarnMinutes": s.PlanWarnMinutes,
 		"tgLang": s.TgLang, "theme": s.Theme,
 		"backupLast": backupLast, "backupError": orNull(backupErr), "backupDir": a.backup.dir,
 	}
@@ -287,6 +290,33 @@ func (a *App) settingsApi(w http.ResponseWriter, r *http.Request) {
 	}
 	if v, ok := field("batteryLowAlert"); ok {
 		apply = append(apply, func(s *Settings) { s.BatteryLowAlert = v == "1" })
+	}
+	if v, ok := field("planChannel"); ok {
+		name, valid := planChannel(v)
+		if !valid {
+			bad("назва каналу — це @назва або посилання t.me/назва", "the channel is @name or a t.me/name link")
+			return
+		}
+		apply = append(apply, func(s *Settings) { s.PlanChannel = name })
+	}
+	if v, ok := field("planQueue"); ok {
+		v = strings.Replace(v, ",", ".", 1)
+		if !validPlanQueue(v) {
+			bad("підчерга — це число, напр. 1.2", "the queue is a number, e.g. 1.2")
+			return
+		}
+		apply = append(apply, func(s *Settings) { s.PlanQueue = v })
+	}
+	if v, ok := field("planWarnMinutes"); ok {
+		n, err := strconv.Atoi(v)
+		if err != nil || !validPlanWarn(n) {
+			bad("попередження: 0–720 хв", "the warning: 0–720 min")
+			return
+		}
+		apply = append(apply, func(s *Settings) { s.PlanWarnMinutes = n })
+	}
+	if v, ok := field("planAlert"); ok {
+		apply = append(apply, func(s *Settings) { s.PlanAlert = v == "1" })
 	}
 	if v, ok := field("cpuHotAlert"); ok {
 		apply = append(apply, func(s *Settings) { s.CpuHotAlert = v == "1" })

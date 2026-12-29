@@ -10,6 +10,20 @@ As in Grafana: the period button opens exact from / to times and quick ranges; �
 
 The registers are not in the manual; they come from [esphome-must-inverter](https://github.com/vladyspavlov/esphome-must-inverter) and were checked against a 3024. Which bit means which fault has not been verified with a real fault.
 
+## Outage schedule
+
+Settings → Outage schedule: enter the public Telegram channel where your power company posts its schedules (`@name` or a `t.me/name` link) and your queue, e.g. `1.2`. The overview then shows planned outages for today and tomorrow and the time until the next one. Optional Telegram messages: about a new or changed schedule, and some time before each outage.
+
+The channel is read through its web preview every 10 minutes; no bot or Telegram login is needed. It must be public and post schedules as text, one line per queue, under a date:
+
+```
+Години відсутності електроенергії 31.12.2026:
+Підчерга 1.1 – 08:00-11:00; 17:00-20:00.
+Підчерга 1.2 – вимкнень немає.
+```
+
+A post that lists all queues replaces the schedule for that day (hours that have passed are kept); a post with only a few of them adds hours. A schedule that cannot be read, such as a picture, is reported on the page with a link. This was checked with one company's channel; others may use another format.
+
 ## This computer
 
 Settings → This computer shows CPU load and temperature, memory and disk of the computer running the program (`/api/system`).

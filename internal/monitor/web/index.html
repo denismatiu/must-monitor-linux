@@ -147,6 +147,13 @@
   .iset .p { color:var(--dim); font-variant-numeric:tabular-nums; }
   .iset .val { text-align:right; font-weight:650; font-size:16px; white-space:nowrap; } .iset .val small { display:block; font-weight:400; font-size:12px; color:var(--dim); }
   .iset .ch { color:var(--warn); }
+  .plan { margin-top:0; } .plan-next { font-size:16px; font-weight:600; margin-bottom:10px; } .plan .alert { margin-top:10px; } .plan a { color:inherit; }
+  .plan-days { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px 24px; } @media (max-width:600px) { .plan-days { grid-template-columns:minmax(0,1fr); } }
+  .plan-days .k { color:var(--dim); font-size:12px; margin-bottom:6px; } .plan-days .n { font-size:14px; }
+  .plan-bar { position:relative; height:12px; border-radius:6px; background:var(--press); overflow:hidden; margin-bottom:8px; }
+  .plan-bar i { position:absolute; top:0; bottom:0; background:var(--bad); } .plan-bar b { position:absolute; top:0; bottom:0; width:2px; background:var(--fg); }
+  .plan-list { display:flex; flex-wrap:wrap; gap:6px; } .plan-list span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:14px; font-variant-numeric:tabular-nums; }
+  .plan-list .past { color:var(--dim); text-decoration:line-through; } .plan-list .cur { border-color:var(--bad); font-weight:600; }
   .form { display:grid; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; gap:12px; padding-bottom:14px; }
   .form h2 { font-size:16px; }
   .sysgrid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px 24px; } @media (max-width:700px) { .sysgrid { grid-template-columns:1fr 1fr; } }
@@ -300,6 +307,13 @@
 </section>
 <div class="theme-msg" id="themeMsg" hidden></div>
 
+<section class="chart plan" id="plan" hidden>
+  <div class="chart-head"><h2 id="planTitle"></h2><a class="sub" id="planLink" target="_blank" rel="noopener noreferrer"></a></div>
+  <div class="plan-next" id="planNext"></div>
+  <div class="plan-days" id="planDays"></div>
+  <div class="alert" id="planErr"></div>
+</section>
+
 <section class="grid" id="cards"></section>
 <details class="more">
   <summary data-i18n="details"></summary>
@@ -435,6 +449,18 @@
     </div>
     <div class="msg" id="tgMsg" aria-live="polite"></div>
 </section>
+<form class="chart form" id="planForm" novalidate>
+    <h2 data-i18n="plan"></h2>
+    <div class="hint" data-i18n="planHint"></div>
+    <label><span data-i18n="planChannel"></span><input type="text" id="planChannel" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="planChannelPh"></label>
+    <div class="pair">
+      <label><span data-i18n="planQueue"></span><input type="text" id="planQueue" inputmode="decimal" autocomplete="off" placeholder="1.2"></label>
+      <label><span data-i18n="planWarn"></span><input type="text" id="planWarn" inputmode="numeric" placeholder="60"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="planAlert"> <span data-i18n="planAlert"></span></label>
+    <div class="btns"><button type="submit" class="primary" id="btnPlan" data-i18n="planSave"></button></div>
+    <div class="msg" id="planMsg" aria-live="polite"></div>
+</form>
 <section class="chart form">
     <h2 data-i18n="backup"></h2>
     <div class="hint" id="backupHint"></div>
@@ -546,6 +572,13 @@ const I18N = {
     tgSteps: "1. Створіть бота в <b>@BotFather</b> (/newbot) і вставте токен.<br>2. Напишіть боту будь-що (або додайте його в групу) і натисніть «Знайти chat id».<br>3. Збережіть і надішліть тест.",
     botToken: "Токен бота", chatPh: "напр. 123456789 або -100…", tgLang: "Мова повідомлень", tgEnabled: "Надсилати сповіщення",
     lowAlert: "Коли під час відключення сідає батарея інвертора", lowPct: "Перше сповіщення, %", critPct: "Друге, терміново, %",
+    plan: "Графік відключень", planFor: "Графік відключень · {0}", planHint: "Програма сама читає графік із відкритого Telegram-каналу обленерго, раз на 10 хвилин. Бот і вхід у Telegram для цього не потрібні.",
+    planChannel: "Канал (порожньо = вимкнено)", planChannelPh: "@назва або t.me/назва", planQueue: "Ваша підчерга", planWarn: "Попередити за, хв (0 = ні)", planAlert: "Писати в Telegram про новий або змінений графік", planSave: "Зберегти й перевірити",
+    planNeedQ: "Впишіть підчергу, напр. 1.2", planOff: "Вимкнено", planGot: "Прочитано. Сьогодні: {0}. Завтра: {1}.", planNoQ: "У каналі немає підчерги {0}. Є: {1}.", planNoPosts: "Канал відкрито, але свіжих графіків у ньому не знайдено.",
+    planPriv: "у ньому немає відкритих дописів. Перевірте назву; канал має бути публічним",
+    planToday: "Сьогодні", planTomorrow: "Завтра", planNone: "без відключень", planUnknown: "графіка ще немає",
+    planNext: "Наступне відключення: {0}, через {1} (на {2})", planNow: "Світло має з'явитися о {0}, через {1}", planNowOn: "За графіком відключення до {0}, але світло є", planClear: "Найближчим часом відключень за графіком немає", planWait: "Графіка поки немає",
+    planErr: "Канал не читається: {0}. Показано графік станом на {1}.", planErr0: "Канал не читається: {0}", planUnread: "Є новіший допис, який не вдалося прочитати. Перевірте графік у каналі.",
     hotAlert: "Коли процесор цього комп'ютера гарячіший за 90 °C",
     floatAlert: "Коли повна батарея довго стоїть під напругою заряду", floatHours: "Скільки годин чекати", floatHint: "Інвертор мав би перейти на нижчу напругу підтримання (програма 18). Не частіше одного сповіщення на добу.",
     lowErr: "Пороги мають бути 1–90%, другий нижчий за перший", hoursErr: "Кількість годин має бути 1–48",
@@ -626,6 +659,13 @@ const I18N = {
     tgSteps: "1. Create a bot with <b>@BotFather</b> (/newbot) and paste its token.<br>2. Send the bot any message (or add it to a group) and press “Find chat id”.<br>3. Save and send a test.",
     botToken: "Bot token", chatPh: "e.g. 123456789 or -100…", tgLang: "Message language", tgEnabled: "Send notifications",
     lowAlert: "When the inverter's battery runs low during an outage", lowPct: "First alert, %", critPct: "Second, urgent, %",
+    plan: "Outage schedule", planFor: "Outage schedule · {0}", planHint: "The schedule is read from the power company's public Telegram channel every 10 minutes. No bot or Telegram login is needed.",
+    planChannel: "Channel (empty = off)", planChannelPh: "@name or t.me/name", planQueue: "Your queue", planWarn: "Warn before, min (0 = no)", planAlert: "Telegram message about a new or changed schedule", planSave: "Save and check",
+    planNeedQ: "Enter your queue, e.g. 1.2", planOff: "Off", planGot: "Read. Today: {0}. Tomorrow: {1}.", planNoQ: "The channel has no queue {0}. It has: {1}.", planNoPosts: "The channel opens, but no recent schedule was found in it.",
+    planPriv: "it has no public posts. Check the name; the channel must be public",
+    planToday: "Today", planTomorrow: "Tomorrow", planNone: "no outages", planUnknown: "not published yet",
+    planNext: "Next outage: {0}, in {1} (for {2})", planNow: "Power should be back at {0}, in {1}", planNowOn: "An outage is planned until {0}, but the grid is on", planClear: "No outages planned for now", planWait: "No schedule yet",
+    planErr: "Cannot read the channel: {0}. Showing the schedule as of {1}.", planErr0: "Cannot read the channel: {0}", planUnread: "There is a newer post that could not be read. Check the schedule in the channel.",
     hotAlert: "When this computer's processor is hotter than 90 °C",
     floatAlert: "When a full battery is held at charging voltage for long", floatHours: "How many hours to wait", floatHint: "The inverter should switch to the lower float voltage (program 18). At most one alert a day.",
     lowErr: "Thresholds must be 1–90%, the second below the first", hoursErr: "Hours must be 1–48",
@@ -717,7 +757,7 @@ function setLang(l) {
   renderStatus();
   renderHistory();
   if (SETTINGS) applySettings(SETTINGS);
-  renderInverter(); renderAccess(); renderSystem();
+  renderInverter(); renderAccess(); renderSystem(); renderPlan();
 }
 
 // ---------- config ----------
@@ -832,6 +872,7 @@ async function refresh() {
 function renderLive() {
   const s = LIVE, v = Object.assign({}, s.values || {});
   renderFaultBadge(s.faults || []);
+  renderPlan();   // the wording depends on whether the grid is on
   $("state").textContent = s.workState ? t(s.workState) : "–";
 
   const soc = num(v.must_battery_soc_percent) ? v.must_battery_soc_percent
@@ -1466,6 +1507,36 @@ async function loadLong() {   // about 1000 points; a past period never changes,
 }
 window.addEventListener("resize", redraw);
 
+// ---------- outage schedule ----------
+let PLAN = null;
+const planError = e => e === "no public posts" ? t("planPriv") : e;
+const planDayText = d => !d.known ? t("planUnknown") : d.texts.join(", ") || t("planNone");
+async function loadPlan() {
+  if (locked(true)) return;
+  try { PLAN = await fetchJson("/api/plan"); } catch { return; }
+  renderPlan();
+}
+function renderPlan() {
+  const p = PLAN; $("plan").hidden = !p || !p.enabled;
+  if ($("plan").hidden) return;
+  const now = nowMs(), dur = ms => fmtDur(ms / 3600000), at = ms => { const s = hm(ms / 1000), d = new Date(now); d.setHours(24, 0, 0, 0); return ms >= +d ? t("planTomorrow").toLowerCase() + " " + s : s; };
+  const next = p.next.find(s => s[1] > now), on = LIVE && LIVE.gridOn;
+  $("planTitle").textContent = t("planFor", p.queue);
+  $("planLink").textContent = "@" + p.channel; $("planLink").href = p.url;
+  $("planNext").textContent = next ? next[0] > now ? t("planNext", at(next[0]), dur(next[0] - now), dur(next[1] - next[0]))
+    : t(on ? "planNowOn" : "planNow", at(next[1]), dur(next[1] - now)) : t(p.days.some(d => d.known) ? "planClear" : "planWait");
+  $("planDays").innerHTML = p.days.map((d, i) => {
+    const day = d.date.slice(8) + "." + d.date.slice(5, 7), [y, m, dd] = d.date.split("-"), t0 = +new Date(+y, m - 1, +dd), t1 = +new Date(+y, m - 1, +dd + 1);
+    const pos = ms => Math.max(0, Math.min(100, (ms - t0) / (t1 - t0) * 100));
+    return `<div><div class="k">${t(i ? "planTomorrow" : "planToday")}, ${day}</div>` + (!d.known ? `<div class="n empty">${t("planUnknown")}</div>` :
+      `<div class="plan-bar" aria-hidden="true">${d.periods.map(([a, b]) => `<i style="left:${pos(a)}%;width:${pos(b) - pos(a)}%"></i>`).join("")}${i ? "" : `<b style="left:${pos(now)}%"></b>`}</div>` +
+      (d.periods.length ? `<div class="plan-list">${d.periods.map(([a, b], k) => `<span class="${b <= now ? "past" : a <= now ? "cur" : ""}">${esc(d.texts[k])}</span>`).join("")}</div>` : `<div class="n">${t("planNone")}</div>`)) + "</div>";
+  }).join("");
+  const err = p.error ? p.checkedAt ? t("planErr", planError(p.error), dayHm(p.checkedAt / 1000)) : t("planErr0", planError(p.error)) : p.unread ? t("planUnread") : "";
+  $("planErr").textContent = err;
+  if (!p.error && p.unread) $("planLink").href = p.unread;
+}
+
 // ---------- settings ----------
 let SETTINGS = null;
 function say(id, text, cls) { $(id).textContent = text; $(id).className = "msg " + (cls || ""); }
@@ -1483,6 +1554,7 @@ function applySettings(s) {
   $("faultAlert").checked = s.faultAlert !== false;
   $("lowAlert").checked = !!s.batteryLowAlert; $("lowPct").value = s.batteryLowPercent; $("critPct").value = s.batteryCriticalPercent;
   $("hotAlert").checked = !!s.cpuHotAlert;
+  $("planChannel").value = s.planChannel ? "@" + s.planChannel : ""; $("planQueue").value = s.planQueue || ""; $("planWarn").value = s.planWarnMinutes; $("planAlert").checked = !!s.planAlert;
   $("floatAlert").checked = !!s.floatAlert; $("floatHours").value = s.floatAlertHours;
   $("phoneAlert").checked = !!s.phoneLowAlert;
   $("phonePct").value = s.phoneLowPercent || 10;
@@ -1536,6 +1608,20 @@ $("btnBatSave").onclick = e => busy(e.target, async () => {
     say("batMsg", t("saved"), "ok"); refresh();
   } catch (e) { say("batMsg", e.message, "err"); }
 });
+$("planForm").onsubmit = e => { e.preventDefault(); busy($("btnPlan"), async () => {
+  const ch = $("planChannel").value.trim(), q = $("planQueue").value.trim();
+  if (ch && !q) return say("planMsg", t("planNeedQ"), "err");
+  say("planMsg", "");
+  try {
+    applySettings(await post("/api/settings", { planChannel: ch, planQueue: q, planWarnMinutes: $("planWarn").value.trim() || "0", planAlert: $("planAlert").checked ? "1" : "0" }));
+    if (!ch) { PLAN = null; renderPlan(); return say("planMsg", t("planOff"), "ok"); }
+    PLAN = await fetchJson("/api/plan/refresh", { method: "POST", headers: { "X-Must-Monitor": "1" }, timeout: 60000 });
+    renderPlan();
+    if (!PLAN.queues.length) return say("planMsg", t("planNoPosts"), "err");
+    if (!PLAN.queues.includes(PLAN.queue)) return say("planMsg", t("planNoQ", PLAN.queue, PLAN.queues.join(", ")), "err");
+    say("planMsg", t("planGot", ...PLAN.days.map(planDayText)), "ok");
+  } catch (e) { say("planMsg", planError(e.message), "err"); }
+}); };
 $("btnSocReset").onclick = e => busy(e.target, async () => {
   if (!confirm(t("resetConfirm"))) return;
   try { await post("/api/settings", { socReset: "1" }); say("batMsg", t("resetDone"), "ok"); setTimeout(refresh, 6000); }
@@ -1894,6 +1980,7 @@ function route() {
   if (page === "pageLogin") { $("loginPw").focus(); return; }
   if (page === "pageInv") { renderInverter(); loadInverter(); }
   if (page === "pageSet") { $("accScope").value = AUTH.scope; loadSettings(); loadSystem(); }
+  if (page === "pageMain") loadPlan();
   if (page === "pageMain") renderHistory();   // charts can't be sized while hidden
 }
 addEventListener("hashchange", route);
@@ -1934,8 +2021,9 @@ renderRangeTabs();
 loadAuth().then(() => { route(); return refresh(); }).then(loadHistory);   // history needs the server clock from the first refresh
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 setInterval(() => { if (!document.hidden) loadHistory(); }, 30000);
+setInterval(() => { if (!document.hidden) loadPlan(); }, 60000);
 setInterval(() => { if (!document.hidden) renderStatus(); }, 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); loadHistory(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); loadHistory(); loadPlan(); } });
 </script>
 </body>
 </html>

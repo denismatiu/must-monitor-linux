@@ -6,6 +6,7 @@ Monitor a MUST inverter from a Linux computer over its USB cable. No vendor Wi-F
 
 - **Dashboard** on your home network: battery, load, PV, grid, charts for any period, outage log. Ukrainian and English.
 - **Telegram** notifications when grid power goes out and comes back, about inverter faults and a low battery.
+- **Planned outages** from your power company's public Telegram channel, with a warning in advance.
 - **Inverter page**: active faults, a journal of past ones, and the inverter's settings next to the factory values.
 - **History** for 30 days, stored locally (`-keep-days`, up to 90), with hourly backups.
 - **Optional** password, HTTPS and access through your own domain.

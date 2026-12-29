@@ -45,6 +45,7 @@ type App struct {
 	auth          *Auth
 	system        *SystemStats
 	hot           *HotCpuWatcher
+	plan          *OutagePlan
 	hosts         []string // domain names the dashboard may be opened by
 	backup        *Backup
 	startupErrors map[string]string // read-only after newApp
@@ -101,6 +102,8 @@ func newApp(dir, backupDir string, keepDays int, open Opener) (*App, error) {
 	a.auth, err = openAuth(filepath.Join(dir, "auth.json"), a.clock.Now)
 	note("auth", err)
 	a.system = &SystemStats{proc: "/proc", sys: "/sys", disk: dir}
+	a.plan, err = newOutagePlan(a.settings, dir, a.clock.Now, a.telegram.enqueue, func() *bool { return a.state.Get().GridOn })
+	note("plan", err)
 	a.hot = &HotCpuWatcher{settings: a.settings, notify: a.telegram.enqueue}
 	a.backup = &Backup{app: a, dir: backupDir}
 	return a, nil
@@ -116,6 +119,7 @@ func (a *App) onGridChange(c GridChange) {
 func (a *App) run(ctx context.Context, listen string) {
 	var wg sync.WaitGroup
 	wg.Go(func() { a.telegram.run(ctx) })
+	wg.Go(func() { a.plan.run(ctx) })
 	wg.Go(func() { a.serve(ctx, listen) })
 	a.poller(ctx, &wg)
 	wg.Wait()

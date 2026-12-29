@@ -19,6 +19,7 @@ make dist    # packages for amd64, arm64 and armv7
 | `grid.go`, `telegram.go` | Outage detection, messages, delivery queue |
 | `state.go`, `storage.go`, `summary.go`, `settings.go`, `backup.go`, `clock.go` | Live state, history, settings, backup, wrong-clock handling |
 | `invsettings.go`, `faults.go`, `alerts.go` | Inverter settings (view only), fault journal, battery and charge alerts |
+| `plan.go` | Planned outages from a Telegram channel |
 | `web.go`, `auth.go`, `web/index.html` | HTTP API, password, dashboard (one file, no dependencies) |
 | `system.go`, `devicebattery.go`, `files.go` | The computer itself, its battery, safe file writes |
 | `demo.go` | Simulated inverter |

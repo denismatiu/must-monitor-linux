@@ -19,14 +19,19 @@ type Settings struct {
 	PhoneLowPercent      int  `json:"phoneLowPercent"`
 	InverterOfflineAlert bool `json:"inverterOfflineAlert"`
 	// not in the Android app:
-	FaultAlert             bool   `json:"faultAlert"`
-	BatteryLowAlert        bool   `json:"batteryLowAlert"` // the inverter's battery, during an outage
-	BatteryLowPercent      int    `json:"batteryLowPercent"`
-	BatteryCriticalPercent int    `json:"batteryCriticalPercent"`
-	FloatAlert             bool   `json:"floatAlert"` // a full battery is not switched to float
-	FloatAlertHours        int    `json:"floatAlertHours"`
-	CpuHotAlert            bool   `json:"cpuHotAlert"` // the computer running the program overheats
-	Theme                  string `json:"theme"`
+	FaultAlert             bool `json:"faultAlert"`
+	BatteryLowAlert        bool `json:"batteryLowAlert"` // the inverter's battery, during an outage
+	BatteryLowPercent      int  `json:"batteryLowPercent"`
+	BatteryCriticalPercent int  `json:"batteryCriticalPercent"`
+	FloatAlert             bool `json:"floatAlert"` // a full battery is not switched to float
+	FloatAlertHours        int  `json:"floatAlertHours"`
+	CpuHotAlert            bool `json:"cpuHotAlert"` // the computer running the program overheats
+	// planned outages, read from a public Telegram channel
+	PlanChannel     string `json:"planChannel"`
+	PlanQueue       string `json:"planQueue"`
+	PlanAlert       bool   `json:"planAlert"`       // a new or changed schedule
+	PlanWarnMinutes int    `json:"planWarnMinutes"` // before an outage, 0 = no
+	Theme           string `json:"theme"`
 }
 
 func defaultSettings() Settings {
@@ -34,7 +39,7 @@ func defaultSettings() Settings {
 		TgEnabled: true, TgLang: "uk", BatteryWh: 3000, BatteryFullVolts: 27.0,
 		PhoneLowPercent: 10, InverterOfflineAlert: true, FaultAlert: true, Theme: "off",
 		BatteryLowAlert: true, BatteryLowPercent: defaultLowPct, BatteryCriticalPercent: defaultCritPct, FloatAlertHours: defaultFloatHour,
-		CpuHotAlert: true,
+		CpuHotAlert: true, PlanAlert: true, PlanWarnMinutes: defaultPlanWarn,
 	}
 }
 
