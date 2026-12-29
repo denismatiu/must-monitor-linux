@@ -1,0 +1,12 @@
+[Unit]
+Description=Switch off when the processor overheats
+StartLimitIntervalSec=0
+
+[Service]
+# another limit: Environment=OVERHEAT_CELSIUS=95 in "systemctl edit overheat-guard"
+ExecStart=/usr/local/sbin/overheat-guard
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -157,3 +157,56 @@ func (w *FloatWatcher) update(v Values, gridOn *bool) {
 		"🔋 The battery is full, but for %s it has been held at %.1f V.\nThe inverter did not switch to float (%.1f V). This ages LiFePO4 faster: check programs 17 and 18 on the inverter."),
 		fmtDuration(s, now-w.since), volts, w.float))
 }
+
+const (
+	hotCelsius      = 90.0
+	veryHotCelsius  = 97.0
+	cooledCelsius   = 80.0
+	hotConfirmPolls = 3
+	hotRepeatMs     = 30 * 60_000
+)
+
+// HotCpuWatcher warns when the processor of the computer running the program overheats: at each of
+// two levels, again while it stays hot, and when it has cooled down.
+type HotCpuWatcher struct {
+	settings *Store[Settings]
+	notify   func(string)
+
+	pending, level int
+	sentAt         int64
+}
+
+// update is called every iteration, whether or not the inverter answers.
+func (w *HotCpuWatcher) update(temp *float64, uptime int64) {
+	s := w.settings.Get()
+	if temp == nil || !s.CpuHotAlert {
+		w.pending, w.level = 0, 0
+		return
+	}
+	want := 0
+	switch {
+	case *temp >= veryHotCelsius:
+		want = 2
+	case *temp >= hotCelsius:
+		want = 1
+	}
+	if w.level > 0 && *temp < cooledCelsius {
+		w.pending, w.level = 0, 0
+		w.notify(fmt.Sprintf(s.msg("✅ Процесор комп'ютера з моніторингом охолов: %.0f °C", "✅ The monitoring computer's processor has cooled down: %.0f °C"), *temp))
+		return
+	}
+	if want == 0 || (want <= w.level && uptime-w.sentAt < hotRepeatMs) {
+		w.pending = 0
+		return
+	}
+	if w.pending++; w.pending < hotConfirmPolls {
+		return
+	}
+	w.pending, w.level, w.sentAt = 0, max(w.level, want), uptime
+	m := s.msg("🌡 Процесор комп'ютера з моніторингом перегрівається: %.0f °C", "🌡 The monitoring computer's processor is overheating: %.0f °C")
+	if want == 2 {
+		m = s.msg("🔥 Процесор комп'ютера з моніторингом критично гарячий: %.0f °C. Комп'ютер може вимкнутися, і сповіщень не буде.",
+			"🔥 The monitoring computer's processor is critically hot: %.0f °C. The computer may switch off, and notifications will stop.")
+	}
+	w.notify(fmt.Sprintf(m, *temp))
+}

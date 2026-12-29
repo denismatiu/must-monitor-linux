@@ -25,6 +25,7 @@ type Settings struct {
 	BatteryCriticalPercent int    `json:"batteryCriticalPercent"`
 	FloatAlert             bool   `json:"floatAlert"` // a full battery is not switched to float
 	FloatAlertHours        int    `json:"floatAlertHours"`
+	CpuHotAlert            bool   `json:"cpuHotAlert"` // the computer running the program overheats
 	Theme                  string `json:"theme"`
 }
 
@@ -33,6 +34,7 @@ func defaultSettings() Settings {
 		TgEnabled: true, TgLang: "uk", BatteryWh: 3000, BatteryFullVolts: 27.0,
 		PhoneLowPercent: 10, InverterOfflineAlert: true, FaultAlert: true, Theme: "off",
 		BatteryLowAlert: true, BatteryLowPercent: defaultLowPct, BatteryCriticalPercent: defaultCritPct, FloatAlertHours: defaultFloatHour,
+		CpuHotAlert: true,
 	}
 }
 

@@ -423,6 +423,7 @@
       <label><span data-i18n="floatHours"></span><input type="text" id="floatHours" inputmode="numeric" placeholder="3"></label>
       <div class="hint" data-i18n="floatHint"></div>
     </div>
+    <label class="check"><input type="checkbox" id="hotAlert"> <span data-i18n="hotAlert"></span></label>
     <label class="check"><input type="checkbox" id="phoneAlert"> <span data-i18n="phoneAlert"></span></label>
     <div id="phoneBox"><label><span data-i18n="phonePct"></span>
       <input type="text" id="phonePct" inputmode="numeric" placeholder="10">
@@ -545,6 +546,7 @@ const I18N = {
     tgSteps: "1. Створіть бота в <b>@BotFather</b> (/newbot) і вставте токен.<br>2. Напишіть боту будь-що (або додайте його в групу) і натисніть «Знайти chat id».<br>3. Збережіть і надішліть тест.",
     botToken: "Токен бота", chatPh: "напр. 123456789 або -100…", tgLang: "Мова повідомлень", tgEnabled: "Надсилати сповіщення",
     lowAlert: "Коли під час відключення сідає батарея інвертора", lowPct: "Перше сповіщення, %", critPct: "Друге, терміново, %",
+    hotAlert: "Коли процесор цього комп'ютера гарячіший за 90 °C",
     floatAlert: "Коли повна батарея довго стоїть під напругою заряду", floatHours: "Скільки годин чекати", floatHint: "Інвертор мав би перейти на нижчу напругу підтримання (програма 18). Не частіше одного сповіщення на добу.",
     lowErr: "Пороги мають бути 1–90%, другий нижчий за перший", hoursErr: "Кількість годин має бути 1–48",
     sysTitle: "Цей комп'ютер", sysCpu: "Процесор", sysTemp: "Температура процесора", sysMem: "Пам'ять", sysDisk: "Диск", sysOf: "{0} з {1}", sysFree: "вільно {0}", sysUp: "працює {0}", sysCores: "ядер: {0} · черга {1}", sysHot: "гаряче", sysWarm: "тепло", sysOk: "норма", sysErr: "Не вдалося прочитати: {0}", gb: "ГБ",
@@ -624,6 +626,7 @@ const I18N = {
     tgSteps: "1. Create a bot with <b>@BotFather</b> (/newbot) and paste its token.<br>2. Send the bot any message (or add it to a group) and press “Find chat id”.<br>3. Save and send a test.",
     botToken: "Bot token", chatPh: "e.g. 123456789 or -100…", tgLang: "Message language", tgEnabled: "Send notifications",
     lowAlert: "When the inverter's battery runs low during an outage", lowPct: "First alert, %", critPct: "Second, urgent, %",
+    hotAlert: "When this computer's processor is hotter than 90 °C",
     floatAlert: "When a full battery is held at charging voltage for long", floatHours: "How many hours to wait", floatHint: "The inverter should switch to the lower float voltage (program 18). At most one alert a day.",
     lowErr: "Thresholds must be 1–90%, the second below the first", hoursErr: "Hours must be 1–48",
     sysTitle: "This computer", sysCpu: "CPU", sysTemp: "CPU temperature", sysMem: "Memory", sysDisk: "Disk", sysOf: "{0} of {1}", sysFree: "{0} free", sysUp: "up {0}", sysCores: "cores: {0} · load {1}", sysHot: "hot", sysWarm: "warm", sysOk: "normal", sysErr: "Could not read: {0}", gb: "GB",
@@ -1479,6 +1482,7 @@ function applySettings(s) {
   $("invAlert").checked = s.inverterOfflineAlert !== false;
   $("faultAlert").checked = s.faultAlert !== false;
   $("lowAlert").checked = !!s.batteryLowAlert; $("lowPct").value = s.batteryLowPercent; $("critPct").value = s.batteryCriticalPercent;
+  $("hotAlert").checked = !!s.cpuHotAlert;
   $("floatAlert").checked = !!s.floatAlert; $("floatHours").value = s.floatAlertHours;
   $("phoneAlert").checked = !!s.phoneLowAlert;
   $("phonePct").value = s.phoneLowPercent || 10;
@@ -1516,6 +1520,7 @@ $("btnSave").onclick = e => busy(e.target, async () => {
     applySettings(await post("/api/settings", {
       token: $("tgToken").value, chatId: $("tgChat").value, enabled: $("tgEnabled").checked ? "1" : "0", tgLang: $("tgLang").value,
       batteryLowAlert: $("lowAlert").checked ? "1" : "0", batteryLowPercent: String(low), batteryCriticalPercent: String(crit),
+      cpuHotAlert: $("hotAlert").checked ? "1" : "0",
       floatAlert: $("floatAlert").checked ? "1" : "0", floatAlertHours: String(hours),
       faultAlert: $("faultAlert").checked ? "1" : "0", inverterOfflineAlert: $("invAlert").checked ? "1" : "0", phoneLowAlert: $("phoneAlert").checked ? "1" : "0", phoneLowPercent: String(pct),
     }));

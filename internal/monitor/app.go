@@ -44,6 +44,7 @@ type App struct {
 	float         *FloatWatcher
 	auth          *Auth
 	system        *SystemStats
+	hot           *HotCpuWatcher
 	hosts         []string // domain names the dashboard may be opened by
 	backup        *Backup
 	startupErrors map[string]string // read-only after newApp
@@ -100,6 +101,7 @@ func newApp(dir, backupDir string, keepDays int, open Opener) (*App, error) {
 	a.auth, err = openAuth(filepath.Join(dir, "auth.json"), a.clock.Now)
 	note("auth", err)
 	a.system = &SystemStats{proc: "/proc", sys: "/sys", disk: dir}
+	a.hot = &HotCpuWatcher{settings: a.settings, notify: a.telegram.enqueue}
 	a.backup = &Backup{app: a, dir: backupDir}
 	return a, nil
 }
@@ -177,6 +179,7 @@ func (a *App) poller(ctx context.Context, wg *sync.WaitGroup) {
 			}
 		}
 		a.device.update()
+		a.hot.update(a.system.cpuTemp(), up)
 		a.link.update(a.state.Get().LastOk)
 
 		if up-lastHistory >= historyEveryMs {

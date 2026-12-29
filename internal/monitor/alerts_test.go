@@ -114,3 +114,48 @@ func TestAlertSettings(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 }
+
+func TestHotCpu(t *testing.T) {
+	settings, _ := openStore("", defaultSettings())
+	settings.Update(func(s *Settings) { s.TgLang = "en" })
+	var msgs []string
+	w := &HotCpuWatcher{settings: settings, notify: func(m string) { msgs = append(msgs, m) }}
+	up := int64(0)
+	poll := func(n int, temp float64) {
+		for range n {
+			up += 5000
+			w.update(&temp, up)
+		}
+	}
+	want := func(step string, n int, part string) {
+		t.Helper()
+		if len(msgs) != n || (part != "" && !strings.Contains(msgs[n-1], part)) {
+			t.Fatalf("%s: %q", step, msgs)
+		}
+	}
+	poll(20, 89.9)
+	poll(2, 95)
+	poll(1, 88)
+	poll(2, 95)
+	w.update(nil, up)
+	want("a short peak", 0, "")
+	poll(3, 90)
+	want("hot", 1, "overheating: 90 °C")
+	poll(100, 95)
+	poll(10, 85)
+	poll(10, 92)
+	want("once", 1, "")
+	poll(3, 97)
+	want("very hot", 2, "critically hot: 97 °C")
+	poll(10, 91)
+	want("no step back", 2, "")
+	poll(360, 91)
+	want("reminder", 3, "overheating: 91 °C")
+	poll(10, 79)
+	want("cooled", 4, "cooled down: 79 °C")
+	poll(3, 91)
+	want("again", 5, "overheating")
+	settings.Update(func(s *Settings) { s.CpuHotAlert = false })
+	poll(500, 99)
+	want("off", 5, "")
+}

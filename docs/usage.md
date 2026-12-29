@@ -14,6 +14,15 @@ The registers are not in the manual; they come from [esphome-must-inverter](http
 
 Settings → This computer shows CPU load and temperature, memory and disk of the computer running the program (`/api/system`).
 
+Telegram gets a message when the processor reaches 90 °C and 97 °C, every 30 minutes while it stays hot, and when it cools below 80 °C (Settings → Telegram).
+
+Optional: switch the computer off at 100 °C, for an old laptop without a working fan. As root, in the `deploy` directory:
+
+```sh
+install -m 755 overheat-guard.sh /usr/local/sbin/overheat-guard
+install -m 644 overheat-guard.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now overheat-guard
+```
+
 ## Password (optional)
 
 Settings → Access. It can protect only the settings (anyone on the network may still view) or the whole site; `/metrics` and the API are covered too. A login lasts 90 days per browser. Without [HTTPS](https.md) the password travels over the network in plain text, so use one you don't use elsewhere.

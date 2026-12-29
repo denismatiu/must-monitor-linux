@@ -107,6 +107,7 @@ type backupFile struct {
 		BatteryLowPercent      *int     `json:"batteryLowPercent"`
 		BatteryCriticalPercent *int     `json:"batteryCriticalPercent"`
 		FloatAlert             *bool    `json:"floatAlert"`
+		CpuHotAlert            *bool    `json:"cpuHotAlert"`
 		FloatAlertHours        *int     `json:"floatAlertHours"`
 		Theme                  *string  `json:"theme"`
 	} `json:"settings"`
@@ -154,6 +155,7 @@ func (b *Backup) restore(data []byte) (events, rows int, err error) {
 			setIf(&d.BatteryLowPercent, s.BatteryLowPercent, validLowPercent)
 			setIf(&d.BatteryCriticalPercent, s.BatteryCriticalPercent, validLowPercent)
 			setIf(&d.FloatAlert, s.FloatAlert, nil)
+			setIf(&d.CpuHotAlert, s.CpuHotAlert, nil)
 			setIf(&d.FloatAlertHours, s.FloatAlertHours, validFloatHours)
 			setIf(&d.Theme, s.Theme, validTheme)
 		})

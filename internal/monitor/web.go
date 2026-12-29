@@ -163,7 +163,7 @@ func (a *App) settingsJson() map[string]any {
 		"phoneLowAlert": s.PhoneLowAlert, "phoneLowPercent": s.PhoneLowPercent,
 		"inverterOfflineAlert": s.InverterOfflineAlert, "faultAlert": s.FaultAlert,
 		"batteryLowAlert": s.BatteryLowAlert, "batteryLowPercent": s.BatteryLowPercent, "batteryCriticalPercent": s.BatteryCriticalPercent,
-		"floatAlert": s.FloatAlert, "floatAlertHours": s.FloatAlertHours,
+		"floatAlert": s.FloatAlert, "floatAlertHours": s.FloatAlertHours, "cpuHotAlert": s.CpuHotAlert,
 		"tgLang": s.TgLang, "theme": s.Theme,
 		"backupLast": backupLast, "backupError": orNull(backupErr), "backupDir": a.backup.dir,
 	}
@@ -287,6 +287,9 @@ func (a *App) settingsApi(w http.ResponseWriter, r *http.Request) {
 	}
 	if v, ok := field("batteryLowAlert"); ok {
 		apply = append(apply, func(s *Settings) { s.BatteryLowAlert = v == "1" })
+	}
+	if v, ok := field("cpuHotAlert"); ok {
+		apply = append(apply, func(s *Settings) { s.CpuHotAlert = v == "1" })
 	}
 	if v, ok := field("floatAlert"); ok {
 		apply = append(apply, func(s *Settings) { s.FloatAlert = v == "1" })
