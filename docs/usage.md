@@ -22,7 +22,7 @@ The channel is read through its web preview every 10 minutes; no bot or Telegram
 Підчерга 1.2 – вимкнень немає.
 ```
 
-A post that lists all queues replaces the schedule for that day (hours that have passed are kept); a post with only a few of them adds hours. A schedule that cannot be read, such as a picture, is reported on the page with a link. This was checked with one company's channel; others may use another format.
+A post that lists all queues replaces the schedule for that day (hours that have passed are kept); a post with only a few of them adds hours. A schedule that cannot be read, such as a picture, is reported on the page and in Telegram, with a link. This was checked with one company's channel; others may use another format.
 
 ## This computer
 

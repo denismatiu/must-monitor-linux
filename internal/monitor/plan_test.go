@@ -45,6 +45,7 @@ func TestParsePlan(t *testing.T) {
 		{"ГПВ 31.12.2026\nПідчерга 2.1 – вимкнень немає.\nПідчерга 2.2 – 22:00-24:00", "2026-12-31", "2.1", "[]", true},
 		{"ГПВ 31.12.2026\nПідчерга 5.2 – без відключень.", "2026-12-31", "5.2", "[]", true},
 		{"Погодинні відключення 31.12\nЧерга 3: з 08:00 до 11:00", "2026-12-31", "3", "[[480 660]]", true},
+		{"ГПВ на 31 грудня (оновлено з 21:45).\nПідчерга 3.1 – 22:00-24:00.", "2026-12-31", "3.1", "[[1320 1440]]", true},
 		{"ГПВ 31.12.2026\nПідчерга 3.1 – зранку", "", "", "", true},
 		{"ГПВ 31.12.2026\nПідчерга 3.1 – 08:00-25:00", "", "", "", true},
 		{"ГПВ\nПідчерга 3.1 – 08:00-11:00", "", "", "", true}, // no date
@@ -54,7 +55,7 @@ func TestParsePlan(t *testing.T) {
 		{"Чому змінюється прив’язка черг ГПВ до адрес?", "", "", "", false},
 		{"30 грудня з 08:00 ремонтні роботи до 19:00", "", "", "", false},
 	} {
-		p, like := parsePlan(channelPost{1, at, c.text}, kyiv())
+		p, like := parsePlan(channelPost{1, at, plainText(c.text)}, kyiv())
 		got, date := "", ""
 		if p != nil {
 			got, date = strings.ReplaceAll(fmt.Sprint(p.Queues[c.queue]), "[] ", "[]"), p.Date
@@ -189,8 +190,14 @@ func TestOutagePlan(t *testing.T) {
 	if u := o.json()["unread"]; u != fmt.Sprintf("https://t.me/chan/%d", len(ch.posts)) {
 		t.Errorf("unread: %v", u)
 	}
+	said(7, fmt.Sprintf("could not be read. Check it yourself:\nhttps://t.me/chan/%d", len(ch.posts)))
+	if o.refresh(context.Background()) != nil {
+		t.Fatal("refresh")
+	}
+	said(7, "") // once
 	day(1, "00:00–03:00")
 	post("2026-12-30 21:50", fullPlan("ГПВ 31.12.2026", "00:00-03:00."))
+	said(7, "") // the same schedule again
 	if u := o.json()["unread"]; u != nil {
 		t.Errorf("still unread: %v", u)
 	}

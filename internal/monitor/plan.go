@@ -49,8 +49,9 @@ type PlanData struct {
 	CheckedAt int64      `json:"checkedAt"`
 	Posts     []PlanPost `json:"posts"` // by id; replaced as a whole, never modified in place
 	// the last post that looks like a schedule but could not be read, 0 = none
-	Unread   int   `json:"unread,omitempty"`
-	UnreadAt int64 `json:"unreadAt,omitempty"`
+	Unread     int   `json:"unread,omitempty"`
+	UnreadAt   int64 `json:"unreadAt,omitempty"`
+	UnreadSent int   `json:"unreadSent,omitempty"` // the last one the user was told about
 	// what the user was already told: date -> periods, for SentFor = "channel queue"
 	SentFor  string            `json:"sentFor,omitempty"`
 	Sent     map[string]string `json:"sent,omitempty"`
@@ -124,6 +125,11 @@ func planChannel(s string) (string, bool) {
 func validPlanQueue(s string) bool { return s == "" || planQueueRe.MatchString(s) }
 func validPlanWarn(n int) bool     { return n >= 0 && n <= 720 }
 
+func plainText(s string) string {
+	s = html.UnescapeString(tagRe.ReplaceAllString(brRe.ReplaceAllString(s, "\n"), ""))
+	return strings.ReplaceAll(s, "\u00a0", " ")
+}
+
 func parseChannel(page string) []channelPost {
 	var out []channelPost
 	for _, b := range postSplitRe.Split(page, -1)[1:] {
@@ -138,8 +144,7 @@ func parseChannel(page string) []channelPost {
 		p := channelPost{at: at.UnixMilli()}
 		p.id, _ = strconv.Atoi(id[1])
 		if x := postTextRe.FindStringSubmatch(b); x != nil {
-			s := html.UnescapeString(tagRe.ReplaceAllString(brRe.ReplaceAllString(x[1], "\n"), ""))
-			p.text = strings.ReplaceAll(s, "\u00a0", " ")
+			p.text = plainText(x[1])
 		}
 		out = append(out, p)
 	}
@@ -476,9 +481,21 @@ func (o *OutagePlan) tell() {
 			o.notify(fmt.Sprintf(s.msg("📅 Графік відключень на %s (%s):\n%s", "📅 Outage schedule for %s (%s):\n%s"), day, s.PlanQueue, text))
 		}
 	}
-	if changed {
-		o.data.Update(func(x *PlanData) { x.SentFor, x.Sent = key, sent })
+	if d.Unread > d.UnreadSent {
+		changed = true
+		if !first && s.PlanAlert {
+			o.notify(fmt.Sprintf(s.msg("⚠️ У каналі новий допис про графік відключень, але прочитати його не вдалося. Перевірте самі:\n%s",
+				"⚠️ The channel has a new post about the outage schedule, but it could not be read. Check it yourself:\n%s"),
+				o.postLink(s.PlanChannel, d.Unread)))
+		}
 	}
+	if changed {
+		o.data.Update(func(x *PlanData) { x.SentFor, x.Sent, x.UnreadSent = key, sent, max(x.UnreadSent, d.Unread) })
+	}
+}
+
+func (o *OutagePlan) postLink(channel string, id int) string {
+	return "https://t.me/" + channel + "/" + strconv.Itoa(id)
 }
 
 // warn reminds about the next planned outage some time before it.
@@ -540,7 +557,7 @@ func (o *OutagePlan) json() map[string]any {
 	}
 	link, unread := "https://t.me/"+s.PlanChannel, any(nil)
 	if d.Unread > 0 {
-		unread = link + "/" + strconv.Itoa(d.Unread)
+		unread = o.postLink(s.PlanChannel, d.Unread)
 	}
 	return map[string]any{"enabled": true, "channel": s.PlanChannel, "queue": s.PlanQueue, "url": link, "checkedAt": d.CheckedAt,
 		"error": orNull(lastError), "unread": unread, "days": days, "next": next, "queues": queues}
